@@ -117,7 +117,12 @@ function refreshBuildingRows(panel: HTMLElement, actions: OverlayActions): void 
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'ui-row';
-    row.textContent = building.name.replace(/\s*\(stand-in\)$/, '');
+    // OSM-named buildings carry a label in userData; anonymous footprints
+    // fall back to their way-id mesh name.
+    row.textContent =
+      typeof building.userData.label === 'string'
+        ? building.userData.label
+        : building.name.replace(/\s*\(stand-in\)$/, '').replace(/^Building_/, 'Block ');
     row.classList.toggle('is-on', actions.isHighlighted(building));
     row.addEventListener('click', () => {
       actions.toggleHighlight(building);

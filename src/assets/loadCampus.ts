@@ -4,6 +4,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { createPlaceholderCampus } from './placeholders';
 import { createCelMaterial } from '../shaders/celShade.glsl';
+import { createOutlineMesh } from '../shaders/outline.glsl';
 
 /**
  * Campus loader (spec Phase 1 deliverable, built in Phase 2).
@@ -54,17 +55,41 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
       }
     });
     console.info('[loadCampus] loaded real campus assets from /assets/');
-    // Building list/highlights for real assets follow the naming convention
-    // defined in docs/ASSET_SPEC.md (Phase 1); none are tagged yet.
-    return {
-      visual,
-      collision,
-      buildings: [],
-      // Until a Spawn empty ships inside the glb (see ASSET_SPEC.md), spawn
-      // south of the test building, clear of its footprint.
-      spawn: new THREE.Vector3(0, 4, 40),
-      usingPlaceholders: false,
-    };
+
+    // Highlightable buildings follow the ASSET_SPEC naming convention:
+    // every `Building_*` mesh gets the cel silhouette plus a toggleable
+    // navigation outline (same decoration as the placeholder campus).
+    // Collect first — adding outline children mid-traverse would make the
+    // traversal visit them, and their names also start with `Building_`.
+    const buildings: THREE.Mesh[] = [];
+    visual.traverse((object) => {
+      if (object instanceof THREE.Mesh && object.name.startsWith('Building_')) {
+        buildings.push(object);
+      }
+    });
+    for (const building of buildings) {
+      building.add(createOutlineMesh(building, { thickness: 0.08 }));
+      const highlight = createOutlineMesh(building, { thickness: 0.3, color: 0xffb14d });
+      highlight.visible = false;
+      building.add(highlight);
+      building.userData.highlightOutline = highlight;
+    }
+    // OSM-named buildings (label custom prop → glTF extras → userData) sort
+    // ahead of the anonymous ones so the UI panel leads with real names.
+    buildings.sort((a, b) => {
+      const aLabeled = typeof a.userData.label === 'string' ? 0 : 1;
+      const bLabeled = typeof b.userData.label === 'string' ? 0 : 1;
+      return aLabeled - bLabeled || a.name.localeCompare(b.name);
+    });
+
+    // The Blender pipeline ships a `Spawn` empty on clear ground; the offset
+    // gives the capsule a short drop-in. Fallback for pre-Spawn exports.
+    const spawnNode = visual.getObjectByName('Spawn');
+    const spawn = spawnNode
+      ? spawnNode.position.clone().add(new THREE.Vector3(0, 3, 0))
+      : new THREE.Vector3(0, 4, 40);
+
+    return { visual, collision, buildings, spawn, usingPlaceholders: false };
   } catch (error) {
     console.info(
       '[loadCampus] real assets unavailable — rendering placeholder campus.',

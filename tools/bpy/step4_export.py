@@ -20,6 +20,7 @@ def export_collection(collection_name: str, filename: str) -> str:
         filepath=path,
         export_format="GLB",
         use_selection=True,
+        export_extras=True,  # custom props (building labels) -> three.js userData
     )
     return f"{filename}: {os.path.getsize(path)} bytes"
 

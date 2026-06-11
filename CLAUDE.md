@@ -20,15 +20,17 @@ Phases execute in the spec's de-risked order 0 → 2 → 1 → 3 → 4.
 | 2 — DRACO/KTX2 loaders, BVH physics (worker-built), kinematic capsule controller, third-person camera, WASD+touch input | ✅ done |
 | 3 — Cel shading + inverted-hull outline (click a building to highlight) | ✅ done |
 | 4 — Instancing, LOD, draw-call audit, on-demand idle verification | ✅ done |
-| 1 — Asset pipeline | ✅ **proven end-to-end for ONE building** (Temasek Convention Centre, OSM way `502802243`); see pending list |
+| 1 — Asset pipeline | ✅ **full campus shipped 2026-06-11**: 69 buildings (OSM massing) via `tools/bpy/step1_build_full_campus.py`, ~118 KB total Draco payload; see pending list |
 | 5 — Multiplayer | ❌ cut by decision; do not build |
 
 **Beyond the spec:** initial Messenger-style UI overlay shipped 2026-06-11 (`src/ui/overlay.ts`) — menu button with building-navigation panel (drives the Phase 3 highlight outlines), help card, respawn, fullscreen. The UI Target section below stays the rulebook for extending it.
 
 **Pending work:**
 
-1. **Full-campus modeling** — drive Blender via the Blender MCP server (`ahujasid/blender-mcp`, requires Blender open with the addon on port 9876) + blosm/OSM import, per spec Phase 1. Only one test building exists so far; `public/assets/campus_*.glb` currently contain just that building. Real buildings are not yet tagged as highlightable (`loadCampus.ts` returns `buildings: []`), so the UI panel shows its empty state in real-asset mode.
-2. **Texture baking → KTX2** — current massing is flat-colored, no baked textures yet (spec Phase 1 Step 3, human-led).
+1. **Texture baking → KTX2** — current massing is flat-colored, no baked textures yet (spec Phase 1 Step 3, human-led).
+2. **Foliage / green spaces** — no trees or green-space data in the real campus yet (the instanced-tree system only runs in placeholder mode). Spec requires human confirmation of green-space boundaries before scattering.
+3. **Building name enrichment** — only 3 of 69 buildings are named in OSM; the rest show as `Block <way-id>` in the UI. A human-supplied name map (way-id → block name/school) would slot straight into `SHORT_NAMES`/`label` in `tools/bpy/step1_build_full_campus.py`.
+4. **Avatar model** — still the capsule + nose cone stand-in.
 
 ## Commands
 
