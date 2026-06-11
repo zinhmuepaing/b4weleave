@@ -47,6 +47,33 @@ async function init(): Promise<void> {
     }
   });
 
+  // Click/tap a building to toggle its navigation highlight outline.
+  const picker = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let downX = 0;
+  let downY = 0;
+  canvas.addEventListener('pointerdown', (event) => {
+    downX = event.clientX;
+    downY = event.clientY;
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    // A real click, not the tail end of a camera drag.
+    if (Math.hypot(event.clientX - downX, event.clientY - downY) > 6) return;
+    pointer.set(
+      (event.clientX / window.innerWidth) * 2 - 1,
+      -(event.clientY / window.innerHeight) * 2 + 1,
+    );
+    picker.setFromCamera(pointer, camera);
+    const hit = picker.intersectObjects(campus.buildings, false)[0];
+    if (hit) {
+      const outline = (hit.object.userData.highlightOutline ?? null) as THREE.Mesh | null;
+      if (outline) {
+        outline.visible = !outline.visible;
+        loop.invalidate();
+      }
+    }
+  });
+
   // The avatar spawns in the air and needs to fall to the ground.
   loop.startAnimating('player');
 

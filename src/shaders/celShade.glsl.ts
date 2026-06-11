@@ -1,0 +1,77 @@
+import * as THREE from 'three';
+
+/**
+ * Cel / toon shading (spec Phase 3 Step 1). A custom ShaderMaterial samples the
+ * base color (or baked texture once real assets exist) and snaps a fixed
+ * directional-light dot product into three hard bands via smoothstep. There are
+ * no real-time Three.js lights involved — the light direction is a constant
+ * uniform, matching the baked-lighting philosophy of the project.
+ *
+ * No uniform here animates. If a future material animates (e.g. uTime), it must
+ * call loop.startAnimating(...) while visible so on-demand rendering keeps
+ * drawing frames (spec Phase 3 requirement).
+ */
+
+/** Single fixed "sun" direction shared by all cel materials (world space). */
+export const SUN_DIRECTION = new THREE.Vector3(0.5, 0.8, 0.35).normalize();
+
+const vertexShader = /* glsl */ `
+  varying vec3 vWorldNormal;
+  varying vec2 vUv;
+
+  void main() {
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const fragmentShader = /* glsl */ `
+  uniform vec3 uColor;
+  uniform vec3 uLightDirection;
+  #ifdef USE_BAKED_MAP
+  uniform sampler2D uMap;
+  #endif
+
+  varying vec3 vWorldNormal;
+  varying vec2 vUv;
+
+  void main() {
+    vec3 base = uColor;
+    #ifdef USE_BAKED_MAP
+    base *= texture2D(uMap, vUv).rgb;
+    #endif
+
+    // Half-Lambert remapped to [0,1], then snapped into 3 bands:
+    // shadow 0.45, mid 0.72, lit 1.0. Narrow smoothsteps keep edges hard
+    // but anti-aliased.
+    float d = dot(normalize(vWorldNormal), uLightDirection) * 0.5 + 0.5;
+    float band = 0.45
+      + 0.27 * smoothstep(0.45, 0.47, d)
+      + 0.28 * smoothstep(0.72, 0.74, d);
+
+    gl_FragColor = vec4(base * band, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+export interface CelMaterialOptions {
+  color?: THREE.ColorRepresentation;
+  /** Baked diffuse map (Phase 1 output); lighting is already painted into it. */
+  map?: THREE.Texture | null;
+}
+
+export function createCelMaterial(options: CelMaterialOptions = {}): THREE.ShaderMaterial {
+  const useMap = !!options.map;
+  return new THREE.ShaderMaterial({
+    name: 'cel-shade',
+    vertexShader,
+    fragmentShader,
+    defines: useMap ? { USE_BAKED_MAP: '' } : {},
+    uniforms: {
+      uColor: { value: new THREE.Color(options.color ?? 0xffffff) },
+      uLightDirection: { value: SUN_DIRECTION.clone() },
+      ...(useMap ? { uMap: { value: options.map } } : {}),
+    },
+  });
+}

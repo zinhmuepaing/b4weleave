@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createCelMaterial } from '../shaders/celShade.glsl';
+import { createOutlineMesh } from '../shaders/outline.glsl';
 
 /**
  * Placeholder campus (spec Section 0): primitive stand-ins rendered until the
@@ -17,6 +19,8 @@ import * as THREE from 'three';
 export interface PlaceholderCampus {
   visual: THREE.Group;
   collision: THREE.Group;
+  /** Highlightable building meshes; each has a hidden highlight outline in userData. */
+  buildings: THREE.Mesh[];
 }
 
 interface PlaceholderBuilding {
@@ -47,10 +51,7 @@ export function createPlaceholderCampus(): PlaceholderCampus {
   collision.visible = false;
 
   const groundGeometry = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE);
-  const ground = new THREE.Mesh(
-    groundGeometry,
-    new THREE.MeshLambertMaterial({ color: 0x9bb286 }),
-  );
+  const ground = new THREE.Mesh(groundGeometry, createCelMaterial({ color: 0x9bb286 }));
   ground.name = 'placeholder-ground';
   ground.rotation.x = -Math.PI / 2;
   visual.add(ground);
@@ -60,15 +61,26 @@ export function createPlaceholderCampus(): PlaceholderCampus {
   grid.position.y = 0.01;
   visual.add(grid);
 
+  const buildings: THREE.Mesh[] = [];
   for (const spec of BUILDINGS) {
     const box = new THREE.Mesh(
       new THREE.BoxGeometry(spec.width, spec.height, spec.depth),
-      new THREE.MeshLambertMaterial({ color: spec.color }),
+      createCelMaterial({ color: spec.color }),
     );
     box.name = spec.label;
     box.position.set(spec.x, spec.height / 2, spec.z);
     visual.add(box);
     collision.add(cloneForCollision(box));
+    buildings.push(box);
+
+    // Always-on thin dark silhouette — part of the cel look.
+    box.add(createOutlineMesh(box, { thickness: 0.08 }));
+
+    // Thicker warm outline toggled for navigation highlighting.
+    const highlight = createOutlineMesh(box, { thickness: 0.3, color: 0xffb14d });
+    highlight.visible = false;
+    box.add(highlight);
+    box.userData.highlightOutline = highlight;
 
     const label = createLabelSprite(spec.label);
     label.position.set(spec.x, spec.height + 3, spec.z);
@@ -77,10 +89,7 @@ export function createPlaceholderCampus(): PlaceholderCampus {
 
   // Ramp up to the Student Hub: Phase 2 acceptance requires the capsule to
   // climb a slope without snagging. A thin rotated box gives ~17 degrees.
-  const ramp = new THREE.Mesh(
-    new THREE.BoxGeometry(6, 0.5, 12),
-    new THREE.MeshLambertMaterial({ color: 0xb8b2a4 }),
-  );
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 12), createCelMaterial({ color: 0xb8b2a4 }));
   ramp.name = 'placeholder-ramp';
   ramp.position.set(8, 1.5, 32);
   ramp.rotation.x = Math.PI / 10.5; // rises toward the hub (-Z), flush with ground at +Z
@@ -88,12 +97,14 @@ export function createPlaceholderCampus(): PlaceholderCampus {
   visual.add(ramp);
   collision.add(cloneForCollision(ramp));
 
+  // These lights only affect the Lambert-shaded avatar; campus surfaces use
+  // the unlit cel ShaderMaterial with its own fixed sun direction.
   visual.add(new THREE.HemisphereLight(0xdfeaf5, 0x52614a, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.2);
   sun.position.set(40, 70, 25);
   visual.add(sun);
 
-  return { visual, collision };
+  return { visual, collision, buildings };
 }
 
 const collisionMaterial = new THREE.MeshBasicMaterial({ color: 0xff00ff, wireframe: true });

@@ -21,6 +21,8 @@ export interface CampusAssets {
   visual: THREE.Group;
   /** Invisible simplified geometry that feeds the collision BVH. */
   collision: THREE.Group;
+  /** Highlightable building meshes (carry a hidden outline in userData). */
+  buildings: THREE.Mesh[];
   usingPlaceholders: boolean;
 }
 
@@ -39,7 +41,9 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
     const collision = collisionGltf.scene;
     collision.visible = false;
     console.info('[loadCampus] loaded real campus assets from /assets/');
-    return { visual: visualGltf.scene, collision, usingPlaceholders: false };
+    // Building list/highlights for real assets follow the naming convention
+    // defined in docs/ASSET_SPEC.md (Phase 1); none are tagged yet.
+    return { visual: visualGltf.scene, collision, buildings: [], usingPlaceholders: false };
   } catch (error) {
     console.info(
       '[loadCampus] real assets unavailable — rendering placeholder campus.',
