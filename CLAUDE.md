@@ -23,11 +23,12 @@ Phases execute in the spec's de-risked order 0 → 2 → 1 → 3 → 4.
 | 1 — Asset pipeline | ✅ **proven end-to-end for ONE building** (Temasek Convention Centre, OSM way `502802243`); see pending list |
 | 5 — Multiplayer | ❌ cut by decision; do not build |
 
+**Beyond the spec:** initial Messenger-style UI overlay shipped 2026-06-11 (`src/ui/overlay.ts`) — menu button with building-navigation panel (drives the Phase 3 highlight outlines), help card, respawn, fullscreen. The UI Target section below stays the rulebook for extending it.
+
 **Pending work:**
 
-1. **UI implementation** (next phase) — see UI Target below.
-2. **Full-campus modeling** — drive Blender via the Blender MCP server (`ahujasid/blender-mcp`, requires Blender open with the addon on port 9876) + blosm/OSM import, per spec Phase 1. Only one test building exists so far; `public/assets/campus_*.glb` currently contain just that building.
-3. **Texture baking → KTX2** — current massing is flat-colored, no baked textures yet (spec Phase 1 Step 3, human-led).
+1. **Full-campus modeling** — drive Blender via the Blender MCP server (`ahujasid/blender-mcp`, requires Blender open with the addon on port 9876) + blosm/OSM import, per spec Phase 1. Only one test building exists so far; `public/assets/campus_*.glb` currently contain just that building. Real buildings are not yet tagged as highlightable (`loadCampus.ts` returns `buildings: []`), so the UI panel shows its empty state in real-asset mode.
+2. **Texture baking → KTX2** — current massing is flat-colored, no baked textures yet (spec Phase 1 Step 3, human-led).
 
 ## Commands
 
@@ -51,7 +52,7 @@ Asset-pipeline tools (Phase 1):
 - **Locked tech decisions** (spec §2): vanilla Three.js (no React), strict TypeScript, Vite, Draco + KTX2/Basis, `three-mesh-bvh`, custom kinematic capsule controller (no Ammo/Rapier/Cannon), `SRGBColorSpace`, constant downward gravity (no spherical gravity).
 - Campus surfaces render **unlit** (lighting baked into textures / cel ShaderMaterial with fixed sun); scene lights only affect the avatar.
 
-## UI Target (next phase)
+## UI Target
 
 Reference assets: `Messenger Gameplay_UI/` (2 screenshots + `Messenger_GamePlay.mp4`).
 The target is Messenger's clean, minimalist in-game UI:
@@ -60,7 +61,7 @@ The target is Messenger's clean, minimalist in-game UI:
 - **Icon-only buttons**: small rounded-square white tiles, soft drop shadow, dark flat glyph, no labels.
 - **Placement**: top-right — menu/list button (supports a small red notification dot). Bottom-right — vertical stack of action buttons (in Messenger: music note, outfit/shirt, emote face). Nothing on the left or center; nothing overlaps the avatar.
 - **Palette**: matches the flat pastel cel-shaded world; UI stays white/neutral so it reads on any scene.
-- The debug HUD (top-left frame counter) is dev-only and should not survive into the real UI untouched.
+- The debug HUD (top-left frame counter) is dev-only: shown when `import.meta.env.DEV` or `?debug` is in the URL, hidden in production builds.
 
 ## Repo quirks
 

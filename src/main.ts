@@ -8,6 +8,7 @@ import { loadCampus } from './assets/loadCampus';
 import { buildCollisionWorld } from './physics/bvh';
 import { CharacterController } from './physics/characterController';
 import { MovementInput } from './controls/input';
+import { createOverlay } from './ui/overlay';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 const hud = document.querySelector<HTMLDivElement>('#hud')!;
@@ -54,6 +55,16 @@ async function init(): Promise<void> {
     }
   });
 
+  const highlightOf = (building: THREE.Object3D): THREE.Mesh | null =>
+    (building.userData.highlightOutline ?? null) as THREE.Mesh | null;
+  const toggleHighlight = (building: THREE.Object3D): void => {
+    const outline = highlightOf(building);
+    if (outline) {
+      outline.visible = !outline.visible;
+      loop.invalidate();
+    }
+  };
+
   // Click/tap a building to toggle its navigation highlight outline.
   const picker = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -72,13 +83,18 @@ async function init(): Promise<void> {
     );
     picker.setFromCamera(pointer, camera);
     const hit = picker.intersectObjects(campus.buildings, false)[0];
-    if (hit) {
-      const outline = (hit.object.userData.highlightOutline ?? null) as THREE.Mesh | null;
-      if (outline) {
-        outline.visible = !outline.visible;
-        loop.invalidate();
-      }
-    }
+    if (hit) toggleHighlight(hit.object);
+  });
+
+  createOverlay({
+    buildings: campus.buildings,
+    isHighlighted: (building) => highlightOf(building)?.visible ?? false,
+    toggleHighlight,
+    respawn: () => {
+      avatar.respawn();
+      // The avatar drops back in at spawn; animate until it settles again.
+      loop.startAnimating('player');
+    },
   });
 
   // The avatar spawns in the air and needs to fall to the ground.
@@ -97,14 +113,19 @@ async function init(): Promise<void> {
   });
 
   // Debug HUD: the frame counter freezes while the loop idles — visible proof
-  // of the on-demand render acceptance criterion.
-  const mode = campus.usingPlaceholders ? 'placeholders' : 'campus';
-  setInterval(() => {
-    const { frame, calls, triangles } = renderer.info.render;
-    hud.textContent =
-      `${mode} · frame ${frame} — ${loop.isRunning ? 'rendering' : 'idle'} · ` +
-      `${calls} draws · ${triangles.toLocaleString()} tris`;
-  }, 250);
+  // of the on-demand render acceptance criterion. Dev-only (or ?debug): the
+  // real UI keeps the viewport free of text chrome (CLAUDE.md §UI Target).
+  if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
+    const mode = campus.usingPlaceholders ? 'placeholders' : 'campus';
+    setInterval(() => {
+      const { frame, calls, triangles } = renderer.info.render;
+      hud.textContent =
+        `${mode} · frame ${frame} — ${loop.isRunning ? 'rendering' : 'idle'} · ` +
+        `${calls} draws · ${triangles.toLocaleString()} tris`;
+    }, 250);
+  } else {
+    hud.hidden = true;
+  }
 
   loop.invalidate();
 }

@@ -45,3 +45,133 @@ body {
   border-radius: 4px;
   pointer-events: none;
 }
+
+/* In-game UI (Messenger reference aesthetic): icon-only white rounded tiles
+   with soft shadows on the right edge; everything else stays full-bleed 3D. */
+
+.ui-top-right {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 20;
+}
+
+.ui-bottom-right {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ui-btn {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: #fff;
+  color: #2b3036;
+  box-shadow: 0 2px 8px rgba(30, 40, 50, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ui-btn:hover {
+  transform: scale(1.06);
+  box-shadow: 0 4px 12px rgba(30, 40, 50, 0.32);
+}
+
+.ui-btn:active {
+  transform: scale(0.94);
+}
+
+.ui-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+.ui-panel {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  width: 232px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 14px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(30, 40, 50, 0.3);
+  z-index: 19;
+  font: 14px/1.45 system-ui, sans-serif;
+  color: #2b3036;
+}
+
+.ui-panel h2 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8a929b;
+}
+
+.ui-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ui-panel-empty {
+  margin: 0;
+  color: #8a929b;
+}
+
+.ui-row {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-row:hover {
+  background: #f0f3f6;
+}
+
+.ui-row.is-on {
+  background: #fff3e0;
+  box-shadow: inset 0 0 0 2px #ffb14d;
+}
+
+.ui-help {
+  top: auto;
+  bottom: 16px;
+  right: 80px; /* sits beside the button stack, never under it */
+  width: 264px;
+}
+
+.ui-help dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+}
+
+.ui-help dt {
+  font-weight: 600;
+}
+
+.ui-help dd {
+  margin: 0;
+  color: #5c646d;
+}
