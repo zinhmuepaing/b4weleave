@@ -1,0 +1,70 @@
+# TP 3D Campus Explorer — project memory
+
+Browser-based, low-payload Three.js walking explorer of the Temasek Polytechnic campus,
+modeled on the engineering approach of the WebGL game *Messenger* (Abeto, 2025).
+The user walks an avatar around campus. That is the whole experience.
+
+Authoritative docs:
+
+- `TP_Campus_Explorer_BUILD_SPEC.md` — the full ordered build spec. **Gitignored, local-only**; do not assume it exists in clones.
+- `docs/ARCHITECTURE.md` — folder map + render-loop and asset contracts.
+- `docs/ASSET_SPEC.md` — Blender↔web asset pipeline contract (naming, two-collection rule, CLI commands).
+
+## Phase status (as of 2026-06-11)
+
+Phases execute in the spec's de-risked order 0 → 2 → 1 → 3 → 4.
+
+| Spec phase | Status |
+|---|---|
+| 0 — Scaffold: renderer, on-demand loop, placeholder campus, debug camera | ✅ done |
+| 2 — DRACO/KTX2 loaders, BVH physics (worker-built), kinematic capsule controller, third-person camera, WASD+touch input | ✅ done |
+| 3 — Cel shading + inverted-hull outline (click a building to highlight) | ✅ done |
+| 4 — Instancing, LOD, draw-call audit, on-demand idle verification | ✅ done |
+| 1 — Asset pipeline | ✅ **proven end-to-end for ONE building** (Temasek Convention Centre, OSM way `502802243`); see pending list |
+| 5 — Multiplayer | ❌ cut by decision; do not build |
+
+**Pending work:**
+
+1. **UI implementation** (next phase) — see UI Target below.
+2. **Full-campus modeling** — drive Blender via the Blender MCP server (`ahujasid/blender-mcp`, requires Blender open with the addon on port 9876) + blosm/OSM import, per spec Phase 1. Only one test building exists so far; `public/assets/campus_*.glb` currently contain just that building.
+3. **Texture baking → KTX2** — current massing is flat-colored, no baked textures yet (spec Phase 1 Step 3, human-led).
+
+## Commands
+
+```sh
+npm run dev        # Vite dev server
+npm run build      # tsc + vite build (type-checks; run this to verify changes)
+npm run preview
+```
+
+Asset-pipeline tools (Phase 1):
+
+- `tools/fetch-osm.mjs` — fetch TP building footprints from OSM into `tools/data/tp_buildings.json`
+- `tools/blender-bridge.mjs` — talks to the live Blender MCP socket
+- `tools/bpy/*.py` — Blender-side scripts (clear scene, build test building, frame view, export)
+
+## Engine contracts — do not break
+
+- **On-demand rendering** (`src/core/loop.ts`): nothing renders unprompted. Anything that changes pixels MUST call `loop.invalidate()` (one-shot) or `loop.startAnimating(source)` / `stopAnimating(source)` (continuous, e.g. `uTime` uniforms, avatar movement). The HUD frame counter freezing while idle is the acceptance check.
+- **Asset contract** (`src/assets/loadCampus.ts`): looks for `campus_visual.glb` + `campus_collision.glb` in `public/assets/`; falls back to `placeholders.ts` when absent; logs which path ran. New assets must require **zero code change** beyond file paths.
+- **Two-collection rule**: Blender exports exactly `Visual` (what the player sees) and `Collision` (minimal walkable floors/ramps/walls only). Collision stays drastically simplified — that is what keeps BVH physics fast.
+- **Locked tech decisions** (spec §2): vanilla Three.js (no React), strict TypeScript, Vite, Draco + KTX2/Basis, `three-mesh-bvh`, custom kinematic capsule controller (no Ammo/Rapier/Cannon), `SRGBColorSpace`, constant downward gravity (no spherical gravity).
+- Campus surfaces render **unlit** (lighting baked into textures / cel ShaderMaterial with fixed sun); scene lights only affect the avatar.
+
+## UI Target (next phase)
+
+Reference assets: `Messenger Gameplay_UI/` (2 screenshots + `Messenger_GamePlay.mp4`).
+The target is Messenger's clean, minimalist in-game UI:
+
+- **Full-bleed 3D viewport** — no bars, panels, or text chrome anywhere.
+- **Icon-only buttons**: small rounded-square white tiles, soft drop shadow, dark flat glyph, no labels.
+- **Placement**: top-right — menu/list button (supports a small red notification dot). Bottom-right — vertical stack of action buttons (in Messenger: music note, outfit/shirt, emote face). Nothing on the left or center; nothing overlaps the avatar.
+- **Palette**: matches the flat pastel cel-shaded world; UI stays white/neutral so it reads on any scene.
+- The debug HUD (top-left frame counter) is dev-only and should not survive into the real UI untouched.
+
+## Repo quirks
+
+- History was rebased onto the original `8799d44` "first commit" (which held the project as an embedded-repo gitlink, since removed). Completed 2026-06-11; `main` is linear.
+- `dist/` is a committed-era build artifact dir, ignored by git; don't trust it as current.
+- `.claude/skills/` holds the local skill pack (threejs-*, game-developer, typescript-pro, game-engine, …); `.claude/` is gitignored.
+- `package.json` name is `b4weleave` (repo name), not `tp-campus-explorer`.
