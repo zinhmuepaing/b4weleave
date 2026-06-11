@@ -52,12 +52,13 @@ const fragmentShader = /* glsl */ `
     #endif
 
     // Half-Lambert remapped to [0,1], then snapped into 3 bands:
-    // shadow 0.45, mid 0.72, lit 1.0. Narrow smoothsteps keep edges hard
-    // but anti-aliased.
+    // shadow 0.58, mid 0.80, lit 1.0. Lifted shadow floor keeps shaded walls
+    // pastel rather than murky, matching the Messenger reference's bright
+    // flat planes. Narrow smoothsteps keep edges hard but anti-aliased.
     float d = dot(normalize(vWorldNormal), uLightDirection) * 0.5 + 0.5;
-    float band = 0.45
-      + 0.27 * smoothstep(0.45, 0.47, d)
-      + 0.28 * smoothstep(0.72, 0.74, d);
+    float band = 0.58
+      + 0.22 * smoothstep(0.45, 0.47, d)
+      + 0.20 * smoothstep(0.72, 0.74, d);
 
     gl_FragColor = vec4(base * band, 1.0);
     #include <colorspace_fragment>

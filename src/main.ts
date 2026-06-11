@@ -9,6 +9,7 @@ import { buildCollisionWorld } from './physics/bvh';
 import { CharacterController } from './physics/characterController';
 import { MovementInput } from './controls/input';
 import { createOverlay } from './ui/overlay';
+import { createMinimap } from './ui/minimap';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 const hud = document.querySelector<HTMLDivElement>('#hud')!;
@@ -16,7 +17,8 @@ const renderer = createRenderer(canvas);
 const camera = createCamera();
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xbfd9e8);
+// Messenger reference sky: flat light teal (CLAUDE.md §UI Target).
+scene.background = new THREE.Color(0x90d5d3);
 
 // These lights only affect the Lambert-shaded avatar; campus surfaces use the
 // unlit cel ShaderMaterial with its own fixed sun direction.
@@ -85,6 +87,8 @@ async function init(): Promise<void> {
     const hit = picker.intersectObjects(campus.buildings, false)[0];
     if (hit) toggleHighlight(hit.object);
   });
+
+  void createMinimap(avatar.object, loop);
 
   createOverlay({
     buildings: campus.buildings,

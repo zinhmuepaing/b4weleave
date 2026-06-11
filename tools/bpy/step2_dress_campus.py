@@ -29,11 +29,12 @@ TREES_OUT = r"D:\b4weleave\public\assets\campus_trees.json"
 # z-offsets large enough to dodge z-fighting across a ~1km scene.
 PITCH_Z = 0.10
 HIGHWAY_STYLES = {
-    # type: (width m, z, material name, rgba)
-    "footway": (2.5, 0.15, "Paving", (0.78, 0.74, 0.66, 1.0)),
-    "steps": (2.0, 0.15, "PavingSteps", (0.68, 0.64, 0.56, 1.0)),
-    "service": (5.0, 0.12, "Asphalt", (0.45, 0.47, 0.50, 1.0)),
-    "unclassified": (6.0, 0.12, "Asphalt", (0.45, 0.47, 0.50, 1.0)),
+    # type: (width m, z, material name, rgba) — Messenger streets are light,
+    # cool grey; footpaths warm paving.
+    "footway": (2.5, 0.15, "Paving", (0.85, 0.82, 0.74, 1.0)),
+    "steps": (2.0, 0.15, "PavingSteps", (0.75, 0.72, 0.64, 1.0)),
+    "service": (5.0, 0.12, "Asphalt", (0.68, 0.71, 0.74, 1.0)),
+    "unclassified": (6.0, 0.12, "Asphalt", (0.68, 0.71, 0.74, 1.0)),
 }
 TREE_TARGET = 550
 TREE_CLEARANCE_PATH = 4.0  # meters from any path centerline
@@ -191,7 +192,7 @@ for ring in pitches:
     pitch_pieces.append((verts, faces))
 if pitch_pieces:
     visual.objects.link(
-        merged_object("Pitches", pitch_pieces, flat_material("PitchGreen", (0.42, 0.62, 0.45, 1.0)))
+        merged_object("Pitches", pitch_pieces, flat_material("PitchGreen", (0.45, 0.68, 0.52, 1.0)))
     )
 
 for highway_type, polylines in highways.items():

@@ -28,17 +28,18 @@ SHORT_NAMES = {
     882664684: "GardenFiesta",
 }
 
-# Muted flat palette cycled by way id; landmarks get the warm brick tone.
+# Messenger-style pastel palette (see CLAUDE.md §UI Target / reference shots):
+# pale warm whites and soft tints so the cel bands read as clean flat planes.
 PALETTE = [
-    (0.62, 0.60, 0.55, 1.0),  # warm concrete
-    (0.55, 0.58, 0.62, 1.0),  # cool grey
-    (0.66, 0.55, 0.45, 1.0),  # tan
-    (0.50, 0.60, 0.55, 1.0),  # sage
-    (0.60, 0.52, 0.58, 1.0),  # mauve grey
-    (0.57, 0.62, 0.50, 1.0),  # olive
+    (0.85, 0.83, 0.78, 1.0),  # warm off-white
+    (0.72, 0.78, 0.80, 1.0),  # pale grey-blue
+    (0.86, 0.78, 0.62, 1.0),  # pale sand
+    (0.62, 0.80, 0.75, 1.0),  # soft teal
+    (0.74, 0.82, 0.66, 1.0),  # pale sage
+    (0.78, 0.76, 0.72, 1.0),  # light warm grey
 ]
-LANDMARK_COLOR = (0.71, 0.36, 0.30, 1.0)
-GRASS_COLOR = (0.55, 0.65, 0.45, 1.0)
+LANDMARK_COLOR = (0.88, 0.52, 0.38, 1.0)  # warm coral accent
+GRASS_COLOR = (0.55, 0.68, 0.42, 1.0)
 
 # --- load + project -----------------------------------------------------------
 with open(JSON_PATH, encoding="utf-8") as f:

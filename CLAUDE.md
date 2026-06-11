@@ -43,9 +43,12 @@ npm run preview
 
 Asset-pipeline tools (Phase 1):
 
-- `tools/fetch-osm.mjs` — fetch TP building footprints from OSM into `tools/data/tp_buildings.json`
+- `tools/fetch-osm.mjs` / `tools/fetch-osm-landcover.mjs` — fetch TP buildings / landcover from OSM into `tools/data/`
+- `tools/build-minimap.mjs` — regenerate `public/assets/campus_map.svg` + bounds JSON (run after data changes)
 - `tools/blender-bridge.mjs` — talks to the live Blender MCP socket
-- `tools/bpy/*.py` — Blender-side scripts (clear scene, build test building, frame view, export)
+- `tools/bpy/*.py` — Blender-side scripts (full campus build, dressing, frame view, export)
+
+Pipeline order when regenerating assets: `step1_build_full_campus.py` → `step2_dress_campus.py` → `step4_export.py` → `gltf-transform draco` → `build-minimap.mjs`. The Messenger pastel palette lives in the two bpy scripts; sky color in `src/main.ts`; cel band levels in `src/shaders/celShade.glsl.ts`.
 
 ## Engine contracts — do not break
 
@@ -62,7 +65,7 @@ The target is Messenger's clean, minimalist in-game UI:
 
 - **Full-bleed 3D viewport** — no bars, panels, or text chrome anywhere.
 - **Icon-only buttons**: small rounded-square white tiles, soft drop shadow, dark flat glyph, no labels.
-- **Placement**: top-right — menu/list button (supports a small red notification dot). Bottom-right — vertical stack of action buttons (in Messenger: music note, outfit/shirt, emote face). Nothing on the left or center; nothing overlaps the avatar.
+- **Placement**: top-right — menu/list button (supports a small red notification dot). Bottom-right — vertical stack of action buttons (in Messenger: music note, outfit/shirt, emote face). Top-left — minimap card below the dev stats HUD (`src/ui/minimap.ts`; static SVG from `tools/build-minimap.mjs` + live marker riding the loop tick). Nothing overlaps the avatar.
 - **Palette**: matches the flat pastel cel-shaded world; UI stays white/neutral so it reads on any scene.
 - The debug HUD (top-left frame counter) is dev-only: shown when `import.meta.env.DEV` or `?debug` is in the URL, hidden in production builds.
 

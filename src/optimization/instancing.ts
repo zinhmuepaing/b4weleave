@@ -55,7 +55,7 @@ export function createTreesFromInstances(instances: TreeInstance[]): THREE.Group
   );
   const canopies = new THREE.InstancedMesh(
     canopyGeometry,
-    createCelMaterial({ color: 0x3f7d46 }),
+    createCelMaterial({ color: 0x4f9655 }),
     instances.length,
   );
   trunks.name = 'tree-trunks';
