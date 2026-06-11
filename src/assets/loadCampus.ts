@@ -5,6 +5,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { createPlaceholderCampus } from './placeholders';
 import { createCelMaterial } from '../shaders/celShade.glsl';
 import { createOutlineMesh } from '../shaders/outline.glsl';
+import { createTreesFromInstances, type TreeInstance } from '../optimization/instancing';
 
 /**
  * Campus loader (spec Phase 1 deliverable, built in Phase 2).
@@ -81,6 +82,20 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
       const bLabeled = typeof b.userData.label === 'string' ? 0 : 1;
       return aLabeled - bLabeled || a.name.localeCompare(b.name);
     });
+
+    // Tree instances come from the asset pipeline as plain positions
+    // (public/assets/campus_trees.json) and render as two draw calls via
+    // InstancedMesh. Optional: massing-only exports just have no trees.
+    try {
+      const response = await fetch('/assets/campus_trees.json');
+      if (response.ok) {
+        const { trees } = (await response.json()) as { trees: TreeInstance[] };
+        visual.add(createTreesFromInstances(trees));
+        console.info(`[loadCampus] planted ${trees.length} instanced trees`);
+      }
+    } catch {
+      console.info('[loadCampus] no campus_trees.json — skipping trees');
+    }
 
     // The Blender pipeline ships a `Spawn` empty on clear ground; the offset
     // gives the capsule a short drop-in. Fallback for pre-Spawn exports.

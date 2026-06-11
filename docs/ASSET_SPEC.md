@@ -94,9 +94,17 @@ Pipeline scripts (in `tools/bpy/`):
 3. `step1_build_full_campus.py` — all 69 footprints → prisms, palette
    materials, ground, `Spawn` empty, `label` props. Idempotent (collections
    are cleared and rebuilt each run).
-4. `frame_view.py` — frame viewport for screenshots. (Campus-scale framing
+4. `step2_dress_campus.py` — campus dressing from `tp_landcover.json`
+   (fetched by `tools/fetch-osm-landcover.mjs`): path/road ribbons and sports
+   pitches as flat decals merged per category (5 extra draw calls total), plus
+   tree positions written to `public/assets/campus_trees.json` for the app's
+   InstancedMesh renderer (three.js coords, `{x, z, s}`). OSM has **no**
+   green-space polygons or mapped trees inside TP (confirmed 2026-06-11), so
+   trees are scattered procedurally clear of buildings/paths/pitches —
+   placement pending human confirmation. Run after `step1_build_full_campus.py`.
+5. `frame_view.py` — frame viewport for screenshots. (Campus-scale framing
    needs viewport `clip_end` raised; default 1000m clips the pulled-back view.)
-5. `step4_export.py` — export each collection to a raw `.glb` in
+6. `step4_export.py` — export each collection to a raw `.glb` in
    `%TEMP%\tp-export` (with `export_extras=True` for the labels).
 
 ## CLI commands (syntax verified against @gltf-transform/cli 4.4.0)

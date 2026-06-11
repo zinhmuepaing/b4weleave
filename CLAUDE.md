@@ -28,9 +28,10 @@ Phases execute in the spec's de-risked order 0 → 2 → 1 → 3 → 4.
 **Pending work:**
 
 1. **Texture baking → KTX2** — current massing is flat-colored, no baked textures yet (spec Phase 1 Step 3, human-led).
-2. **Foliage / green spaces** — no trees or green-space data in the real campus yet (the instanced-tree system only runs in placeholder mode). Spec requires human confirmation of green-space boundaries before scattering.
-3. **Building name enrichment** — only 3 of 69 buildings are named in OSM; the rest show as `Block <way-id>` in the UI. A human-supplied name map (way-id → block name/school) would slot straight into `SHORT_NAMES`/`label` in `tools/bpy/step1_build_full_campus.py`.
-4. **Avatar model** — still the capsule + nose cone stand-in.
+2. **Terrain elevation** — everything sits at z=0; OSM provides no elevation data. Future: sample a DEM (SRTM/NASADEM ~30m) to displace the ground and re-base buildings/paths onto it (`step1`/`step2` scripts would add a height lookup).
+3. **Green-space confirmation** — 550 trees + paths/pitches shipped 2026-06-11 (`tools/bpy/step2_dress_campus.py`), but OSM has zero green-space polygons or mapped trees inside TP, so tree placement is procedural (clear of buildings/paths/pitches) and awaits human confirmation/adjustment.
+4. **Building name enrichment** — only 3 of 69 buildings are named in OSM; the rest show as `Block <way-id>` in the UI. A human-supplied name map (way-id → block name/school) would slot straight into `SHORT_NAMES`/`label` in `tools/bpy/step1_build_full_campus.py`.
+5. **Avatar model** — still the capsule + nose cone stand-in.
 
 ## Commands
 

@@ -16,14 +16,32 @@ export interface ScatterArea {
   exclusions: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }>;
 }
 
+/** One tree placement; `s` is a uniform scale factor. */
+export interface TreeInstance {
+  x: number;
+  z: number;
+  s: number;
+}
+
 const tempMatrix = new THREE.Matrix4();
 const tempPosition = new THREE.Vector3();
 const tempQuaternion = new THREE.Quaternion();
 const tempScale = new THREE.Vector3();
+const upAxis = new THREE.Vector3(0, 1, 0);
 
-export function createInstancedTrees(count: number, area: ScatterArea): THREE.Group {
+// Deterministic LCG so reloads look identical.
+function makeRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 48271) % 2147483647;
+    return state / 2147483647;
+  };
+}
+
+/** Trees at explicit positions (e.g. the asset pipeline's campus_trees.json). */
+export function createTreesFromInstances(instances: TreeInstance[]): THREE.Group {
   const group = new THREE.Group();
-  group.name = `instanced-trees(${count})`;
+  group.name = `instanced-trees(${instances.length})`;
 
   const trunkGeometry = new THREE.CylinderGeometry(0.15, 0.22, 1.6, 5);
   trunkGeometry.translate(0, 0.8, 0);
@@ -33,26 +51,38 @@ export function createInstancedTrees(count: number, area: ScatterArea): THREE.Gr
   const trunks = new THREE.InstancedMesh(
     trunkGeometry,
     createCelMaterial({ color: 0x7a5b3a }),
-    count,
+    instances.length,
   );
   const canopies = new THREE.InstancedMesh(
     canopyGeometry,
     createCelMaterial({ color: 0x3f7d46 }),
-    count,
+    instances.length,
   );
   trunks.name = 'tree-trunks';
   canopies.name = 'tree-canopies';
 
-  // Deterministic placement (seeded LCG) so reloads look identical.
-  let seed = 1337;
-  const random = () => {
-    seed = (seed * 48271) % 2147483647;
-    return seed / 2147483647;
-  };
+  const random = makeRandom(7919);
+  instances.forEach((tree, index) => {
+    tempPosition.set(tree.x, 0, tree.z);
+    tempQuaternion.setFromAxisAngle(upAxis, random() * Math.PI * 2);
+    tempScale.setScalar(tree.s);
+    tempMatrix.compose(tempPosition, tempQuaternion, tempScale);
+    trunks.setMatrixAt(index, tempMatrix);
+    canopies.setMatrixAt(index, tempMatrix);
+  });
+  trunks.instanceMatrix.needsUpdate = true;
+  canopies.instanceMatrix.needsUpdate = true;
 
-  let placed = 0;
+  group.add(trunks, canopies);
+  return group;
+}
+
+/** Random scatter inside a square region (placeholder campus). */
+export function createInstancedTrees(count: number, area: ScatterArea): THREE.Group {
+  const random = makeRandom(1337);
+  const instances: TreeInstance[] = [];
   let attempts = 0;
-  while (placed < count && attempts < count * 20) {
+  while (instances.length < count && attempts < count * 20) {
     attempts++;
     const x = (random() * 2 - 1) * area.halfSize;
     const z = (random() * 2 - 1) * area.halfSize;
@@ -60,21 +90,7 @@ export function createInstancedTrees(count: number, area: ScatterArea): THREE.Gr
       (e) => x > e.minX && x < e.maxX && z > e.minZ && z < e.maxZ,
     );
     if (blocked) continue;
-
-    const scale = 0.7 + random() * 0.8;
-    tempPosition.set(x, 0, z);
-    tempQuaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), random() * Math.PI * 2);
-    tempScale.setScalar(scale);
-    tempMatrix.compose(tempPosition, tempQuaternion, tempScale);
-    trunks.setMatrixAt(placed, tempMatrix);
-    canopies.setMatrixAt(placed, tempMatrix);
-    placed++;
+    instances.push({ x, z, s: 0.7 + random() * 0.8 });
   }
-  trunks.count = placed;
-  canopies.count = placed;
-  trunks.instanceMatrix.needsUpdate = true;
-  canopies.instanceMatrix.needsUpdate = true;
-
-  group.add(trunks, canopies);
-  return group;
+  return createTreesFromInstances(instances);
 }
