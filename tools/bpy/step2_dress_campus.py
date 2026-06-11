@@ -204,7 +204,7 @@ def dist_to_segment_sq(px, py, ax, ay, bx, by):
 # --- build dressing meshes ------------------------------------------------------
 visual = bpy.data.collections["Visual"]
 
-DRESSING_PREFIXES = ("Paths_", "Pitches", "Shadows")
+DRESSING_PREFIXES = ("Paths_", "Pitches", "Shadows", "GrassPatches")
 for obj in list(visual.objects):
     if obj.name.startswith(DRESSING_PREFIXES):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -266,6 +266,38 @@ for ring, height in zip(building_rings, building_heights):
     shadow_pieces.append(shadow_geometry(ccw, height))
 shadows = merged_object("Shadows", shadow_pieces, flat_material("ShadowFlat", (0, 0, 0, 1)))
 visual.objects.link(shadows)
+
+# --- grass tone patches (break up the uniform lawn) ------------------------------
+patch_seed = 777
+
+
+def patch_rand():
+    global patch_seed
+    patch_seed = (patch_seed * 48271) % 2147483647
+    return patch_seed / 2147483647
+
+
+b_xs = [x for ring in building_rings for x, _ in ring]
+b_ys = [y for ring in building_rings for _, y in ring]
+patch_pieces = []
+for _ in range(34):
+    cx = min(b_xs) + patch_rand() * (max(b_xs) - min(b_xs))
+    cy = min(b_ys) + patch_rand() * (max(b_ys) - min(b_ys))
+    if any(point_in_ring(cx, cy, ring) for ring in building_rings):
+        continue
+    radius = 9 + patch_rand() * 18
+    blob = []
+    for k in range(9):
+        angle = (k / 9) * 2 * math.pi
+        r = radius * (0.65 + patch_rand() * 0.7)
+        blob.append((cx + r * math.cos(angle), cy + r * math.sin(angle), 0.04))
+    patch_pieces.append((blob, [list(tri) for tri in tessellate_polygon([blob])]))
+if patch_pieces:
+    visual.objects.link(
+        merged_object(
+            "GrassPatches", patch_pieces, flat_material("GrassDark", (0.49, 0.62, 0.37, 1.0))
+        )
+    )
 
 # --- tree scatter (no OSM green data; procedural, pending human confirmation) ---
 segments = [

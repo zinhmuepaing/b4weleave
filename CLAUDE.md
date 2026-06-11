@@ -52,6 +52,8 @@ Pipeline order when regenerating assets: `step1_build_full_campus.py` → `step2
 
 Stylization elements (all procedural): building cast shadows (swept-silhouette `Shadows` mesh from step2, translucent material assigned by name in `loadCampus.ts`), tree shadow discs + path props (lamps/benches/cones) via InstancedMesh from pipeline JSON, avatar blob shadow (`characterController.ts`), flat blob clouds (one InstancedMesh).
 
+**Procedural architecture pass (step1, complete 2026-06-12):** 10,557 windows (dark glass quads per floor/wall), 59 path-facing entrance doors, 89 rooftop utility boxes, pale flat roof caps, and 10 low buildings (height ≤ 4m, e.g. The Plaza) converted to **walk-under canopies** — floating roof slabs on 224 columns with **no collision** so the avatar walks beneath. Detail meshes are merged per category (`Windows`, `Doors`, `Roofs`, `RoofUnits`, `Columns`). step2 additionally lays darker grass-tone patches (`GrassPatches`).
+
 ## Engine contracts — do not break
 
 - **On-demand rendering** (`src/core/loop.ts`): nothing renders unprompted. Anything that changes pixels MUST call `loop.invalidate()` (one-shot) or `loop.startAnimating(source)` / `stopAnimating(source)` (continuous, e.g. `uTime` uniforms, avatar movement). The HUD frame counter freezing while idle is the acceptance check.
