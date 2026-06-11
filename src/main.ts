@@ -5,6 +5,7 @@ import { createCamera } from './core/camera';
 import { RenderLoop } from './core/loop';
 import { ThirdPersonCamera } from './core/thirdPersonCamera';
 import { loadCampus } from './assets/loadCampus';
+import { createClouds } from './assets/clouds';
 import { buildCollisionWorld } from './physics/bvh';
 import { CharacterController } from './physics/characterController';
 import { MovementInput } from './controls/input';
@@ -17,8 +18,9 @@ const renderer = createRenderer(canvas);
 const camera = createCamera();
 
 const scene = new THREE.Scene();
-// Messenger reference sky: flat light teal (CLAUDE.md §UI Target).
+// Messenger reference sky: flat light teal with blob clouds (CLAUDE.md §UI Target).
 scene.background = new THREE.Color(0x90d5d3);
+scene.add(createClouds());
 
 // These lights only affect the Lambert-shaded avatar; campus surfaces use the
 // unlit cel ShaderMaterial with its own fixed sun direction.

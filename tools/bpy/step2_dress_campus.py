@@ -25,6 +25,13 @@ from mathutils.geometry import tessellate_polygon
 BUILDINGS_JSON = r"D:\b4weleave\tools\data\tp_buildings.json"
 LANDCOVER_JSON = r"D:\b4weleave\tools\data\tp_landcover.json"
 TREES_OUT = r"D:\b4weleave\public\assets\campus_trees.json"
+PROPS_OUT = r"D:\b4weleave\public\assets\campus_props.json"
+
+# Cast-shadow sweep: matches the web app's fixed cel sun
+# (SUN_DIRECTION three.js (0.5, 0.8, 0.35) -> Blender ground dir (-0.5, +0.35)).
+SHADOW_DIR = (-0.819, 0.573)  # normalized
+SHADOW_Z = 0.18  # above path decals so shadows fall across them
+METERS_PER_LEVEL_SHADOW = 0.45  # shadow length per meter of building height
 
 # z-offsets large enough to dodge z-fighting across a ~1km scene.
 PITCH_Z = 0.10
@@ -54,7 +61,23 @@ def rings_of(element):
                 yield member["geometry"]
 
 
+def parse_height(tags):
+    raw = (tags.get("height") or "").replace("m", "").strip()
+    try:
+        height = float(raw)
+    except ValueError:
+        height = 0.0
+    if height < 3.0:
+        try:
+            levels = int(tags.get("building:levels", 3))
+        except ValueError:
+            levels = 3
+        height = max(levels, 1) * 3.5
+    return height
+
+
 building_rings_raw = []
+building_heights = []
 for element in buildings_data["elements"]:
     for ring in rings_of(element):
         pts = list(ring)
@@ -62,6 +85,7 @@ for element in buildings_data["elements"]:
             pts = pts[:-1]
         if len(pts) >= 3:
             building_rings_raw.append(pts)
+            building_heights.append(parse_height(element.get("tags", {})))
 
 all_lats = [p["lat"] for ring in building_rings_raw for p in ring]
 all_lons = [p["lon"] for ring in building_rings_raw for p in ring]
@@ -180,7 +204,7 @@ def dist_to_segment_sq(px, py, ax, ay, bx, by):
 # --- build dressing meshes ------------------------------------------------------
 visual = bpy.data.collections["Visual"]
 
-DRESSING_PREFIXES = ("Paths_", "Pitches")
+DRESSING_PREFIXES = ("Paths_", "Pitches", "Shadows")
 for obj in list(visual.objects):
     if obj.name.startswith(DRESSING_PREFIXES):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -201,6 +225,47 @@ for highway_type, polylines in highways.items():
     visual.objects.link(
         merged_object(f"Paths_{highway_type}", pieces, flat_material(mat_name, rgba))
     )
+
+# --- building cast shadows ------------------------------------------------------
+# Exact swept silhouette of each (prism) footprint along the sun's ground
+# direction: silhouette-edge quads + the translated cap. The web app loader
+# gives the "Shadows" mesh a translucent black depth-writing material, so
+# overlaps inside the merged mesh never double-darken. No material here.
+
+
+def shadow_geometry(ring, height):
+    length = min(max(height * METERS_PER_LEVEL_SHADOW, 3.0), 16.0)
+    sx, sy = SHADOW_DIR[0] * length, SHADOW_DIR[1] * length
+    n = len(ring)
+    verts = [(x, y, SHADOW_Z) for x, y in ring]
+    verts += [(x + sx, y + sy, SHADOW_Z) for x, y in ring]
+    faces = []
+    for i in range(n):  # CCW ring: outward normal of edge (dx,dy) is (dy,-dx)
+        j = (i + 1) % n
+        dx, dy = ring[j][0] - ring[i][0], ring[j][1] - ring[i][1]
+        if dy * SHADOW_DIR[0] - dx * SHADOW_DIR[1] > 0:
+            faces.append([i, j, n + j, n + i])
+    cap = [(x + sx, y + sy, SHADOW_Z) for x, y in ring]
+    for tri in tessellate_polygon([cap]):
+        faces.append([n + i for i in tri])
+    base = [(x, y, SHADOW_Z) for x, y in ring]
+    for tri in tessellate_polygon([base]):
+        faces.append(list(tri))
+    return verts, faces
+
+
+shadow_pieces = []
+for ring, height in zip(building_rings, building_heights):
+    # Ensure CCW winding (matches step1's check) for correct silhouette tests.
+    shoelace = sum(
+        ring[i][0] * ring[(i + 1) % len(ring)][1]
+        - ring[(i + 1) % len(ring)][0] * ring[i][1]
+        for i in range(len(ring))
+    )
+    ccw = ring if shoelace >= 0 else list(reversed(ring))
+    shadow_pieces.append(shadow_geometry(ccw, height))
+shadows = merged_object("Shadows", shadow_pieces, flat_material("ShadowFlat", (0, 0, 0, 1)))
+visual.objects.link(shadows)
 
 # --- tree scatter (no OSM green data; procedural, pending human confirmation) ---
 segments = [
@@ -238,9 +303,74 @@ while len(trees) < TREE_TARGET and attempts < TREE_TARGET * 40:
 with open(TREES_OUT, "w", encoding="utf-8") as f:
     json.dump({"trees": trees}, f)
 
+# --- props along the path network (lamps, benches, cones) -----------------------
+# Written for the app's InstancedMesh renderer in three.js coords
+# (x east, z = -y_blender south; ry = yaw so the prop's +z faces the path).
+
+
+def blocked(x, y):
+    return any(point_in_ring(x, y, ring) for ring in building_rings) or any(
+        point_in_ring(x, y, ring) for ring in pitches
+    )
+
+
+def along(polylines, interval, offset, start=0.5):
+    """Yield (x, y, nx, ny, side) at `interval` spacing, `offset` to the side."""
+    side = 1.0
+    for line in polylines:
+        travelled = interval * start
+        for i in range(len(line) - 1):
+            ax, ay = line[i]
+            bx, by = line[i + 1]
+            seg = math.hypot(bx - ax, by - ay)
+            if seg < 1e-6:
+                continue
+            dx, dy = (bx - ax) / seg, (by - ay) / seg
+            nx, ny = -dy, dx
+            position = travelled
+            while position < seg:
+                px = ax + dx * position + nx * offset * side
+                py = ay + dy * position + ny * offset * side
+                if not blocked(px, py):
+                    yield px, py, nx * side, ny * side
+                side = -side
+                position += interval
+            travelled = position - seg
+
+
+lamps = []
+for px, py, nx, ny in along(highways.get("footway", []), 26.0, 1.8):
+    lamps.append({"x": round(px, 2), "z": round(-py, 2)})
+for px, py, nx, ny in along(highways.get("service", []), 45.0, 3.2):
+    lamps.append({"x": round(px, 2), "z": round(-py, 2)})
+
+benches = []
+for px, py, nx, ny in along(highways.get("footway", []), 75.0, 2.4, start=0.33):
+    benches.append(
+        {"x": round(px, 2), "z": round(-py, 2), "ry": round(math.atan2(-nx, ny), 3)}
+    )
+
+cones = []
+service_lines = highways.get("service", [])
+for _ in range(24):
+    if not service_lines:
+        break
+    line = service_lines[int(rand() * len(service_lines)) % len(service_lines)]
+    i = int(rand() * (len(line) - 1)) if len(line) > 1 else 0
+    t = rand()
+    cx = line[i][0] + (line[i + 1][0] - line[i][0]) * t + (rand() - 0.5) * 2.5
+    cy = line[i][1] + (line[i + 1][1] - line[i][1]) * t + (rand() - 0.5) * 2.5
+    if not blocked(cx, cy):
+        cones.append({"x": round(cx, 2), "z": round(-cy, 2)})
+
+with open(PROPS_OUT, "w", encoding="utf-8") as f:
+    json.dump({"lamps": lamps, "benches": benches, "cones": cones}, f)
+
 # --- report ---------------------------------------------------------------------
 print(f"pitches: {len(pitches)}")
 for highway_type, polylines in highways.items():
     print(f"{highway_type}: {len(polylines)} ways")
 print(f"trees placed: {len(trees)} (attempts {attempts}) -> {TREES_OUT}")
+print(f"props: {len(lamps)} lamps, {len(benches)} benches, {len(cones)} cones -> {PROPS_OUT}")
+print(f"shadow pieces: {len(shadow_pieces)}")
 print(f"Visual objects now: {len(visual.objects)}")

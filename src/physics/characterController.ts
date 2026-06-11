@@ -58,6 +58,21 @@ export class CharacterController {
     nose.position.set(0, CAPSULE_HEIGHT - CAPSULE_RADIUS * 2, CAPSULE_RADIUS + 0.1);
     this.object.add(nose);
 
+    // Blob contact shadow — sits above the ground decals (paths at y≤0.15).
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.55, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0x1c2a22,
+        transparent: true,
+        opacity: 0.25,
+        depthWrite: false,
+      }),
+    );
+    shadow.name = 'avatar-shadow';
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.22;
+    this.object.add(shadow);
+
     this.respawn();
   }
 

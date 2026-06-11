@@ -96,9 +96,15 @@ Pipeline scripts (in `tools/bpy/`):
    are cleared and rebuilt each run).
 4. `step2_dress_campus.py` — campus dressing from `tp_landcover.json`
    (fetched by `tools/fetch-osm-landcover.mjs`): path/road ribbons and sports
-   pitches as flat decals merged per category (5 extra draw calls total), plus
-   tree positions written to `public/assets/campus_trees.json` for the app's
-   InstancedMesh renderer (three.js coords, `{x, z, s}`). OSM has **no**
+   pitches as flat decals merged per category, a `Shadows` mesh (exact swept
+   silhouette of each building footprint along the cel sun direction, length
+   scaled by height — the loader swaps it to translucent depth-writing black so
+   overlaps darken once), tree positions → `public/assets/campus_trees.json`,
+   and path-side props (lamps every ~26m alternating sides, benches facing
+   footways, traffic cones near service roads) →
+   `public/assets/campus_props.json`. All prop/tree JSON is in three.js coords
+   (`{x, z}`, `ry` yaw where it matters); the app renders them via
+   InstancedMesh (trees+shadows 3 draws, props 5 draws). OSM has **no**
    green-space polygons or mapped trees inside TP (confirmed 2026-06-11), so
    trees are scattered procedurally clear of buildings/paths/pitches —
    placement pending human confirmation. Run after `step1_build_full_campus.py`.

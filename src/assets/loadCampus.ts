@@ -5,7 +5,12 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { createPlaceholderCampus } from './placeholders';
 import { createCelMaterial } from '../shaders/celShade.glsl';
 import { createOutlineMesh } from '../shaders/outline.glsl';
-import { createTreesFromInstances, type TreeInstance } from '../optimization/instancing';
+import {
+  createPropsFromInstances,
+  createTreesFromInstances,
+  type PropInstances,
+  type TreeInstance,
+} from '../optimization/instancing';
 
 /**
  * Campus loader (spec Phase 1 deliverable, built in Phase 2).
@@ -50,7 +55,18 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
     // glTF PBR materials would render black. Swap each one for the cel
     // material, keeping its base color and baked texture.
     visual.traverse((object) => {
-      if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial) {
+      if (!(object instanceof THREE.Mesh)) return;
+      if (object.name === 'Shadows') {
+        // Building cast shadows: flat translucent black. depthWrite makes
+        // overlapping shadow triangles darken only once.
+        object.material = new THREE.MeshBasicMaterial({
+          color: 0x1c2a22,
+          transparent: true,
+          opacity: 0.2,
+          depthWrite: true,
+          side: THREE.DoubleSide,
+        });
+      } else if (object.material instanceof THREE.MeshStandardMaterial) {
         const { color, map } = object.material;
         object.material = createCelMaterial({ color, map });
       }
@@ -95,6 +111,21 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
       }
     } catch {
       console.info('[loadCampus] no campus_trees.json — skipping trees');
+    }
+
+    // Lamps, benches, cones along the path network — same instanced pattern.
+    try {
+      const response = await fetch('/assets/campus_props.json');
+      if (response.ok) {
+        const props = (await response.json()) as PropInstances;
+        visual.add(createPropsFromInstances(props));
+        console.info(
+          `[loadCampus] placed ${props.lamps.length} lamps, ` +
+            `${props.benches.length} benches, ${props.cones.length} cones`,
+        );
+      }
+    } catch {
+      console.info('[loadCampus] no campus_props.json — skipping props');
     }
 
     // The Blender pipeline ships a `Spawn` empty on clear ground; the offset

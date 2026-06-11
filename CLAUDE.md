@@ -48,7 +48,9 @@ Asset-pipeline tools (Phase 1):
 - `tools/blender-bridge.mjs` — talks to the live Blender MCP socket
 - `tools/bpy/*.py` — Blender-side scripts (full campus build, dressing, frame view, export)
 
-Pipeline order when regenerating assets: `step1_build_full_campus.py` → `step2_dress_campus.py` → `step4_export.py` → `gltf-transform draco` → `build-minimap.mjs`. The Messenger pastel palette lives in the two bpy scripts; sky color in `src/main.ts`; cel band levels in `src/shaders/celShade.glsl.ts`.
+Pipeline order when regenerating assets: `step1_build_full_campus.py` → `step2_dress_campus.py` → `step4_export.py` → `gltf-transform draco` → `build-minimap.mjs`. The Messenger pastel palette lives in the two bpy scripts; sky color + clouds in `src/main.ts`/`src/assets/clouds.ts`; cel band levels in `src/shaders/celShade.glsl.ts`.
+
+Stylization elements (all procedural): building cast shadows (swept-silhouette `Shadows` mesh from step2, translucent material assigned by name in `loadCampus.ts`), tree shadow discs + path props (lamps/benches/cones) via InstancedMesh from pipeline JSON, avatar blob shadow (`characterController.ts`), flat blob clouds (one InstancedMesh).
 
 ## Engine contracts — do not break
 
