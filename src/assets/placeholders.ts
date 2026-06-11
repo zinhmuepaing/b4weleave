@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createCelMaterial } from '../shaders/celShade.glsl';
 import { createOutlineMesh } from '../shaders/outline.glsl';
+import { createInstancedTrees } from '../optimization/instancing';
+import { wrapInLOD } from '../optimization/lod';
 
 /**
  * Placeholder campus (spec Section 0): primitive stand-ins rendered until the
@@ -69,7 +71,6 @@ export function createPlaceholderCampus(): PlaceholderCampus {
     );
     box.name = spec.label;
     box.position.set(spec.x, spec.height / 2, spec.z);
-    visual.add(box);
     collision.add(cloneForCollision(box));
     buildings.push(box);
 
@@ -81,6 +82,10 @@ export function createPlaceholderCampus(): PlaceholderCampus {
     highlight.visible = false;
     box.add(highlight);
     box.userData.highlightOutline = highlight;
+
+    // Distant views render a bounding-box proxy instead of the full mesh
+    // (identical for placeholder boxes; meaningful for real Draco buildings).
+    visual.add(wrapInLOD(box));
 
     const label = createLabelSprite(spec.label);
     label.position.set(spec.x, spec.height + 3, spec.z);
@@ -96,6 +101,24 @@ export function createPlaceholderCampus(): PlaceholderCampus {
 
   visual.add(ramp);
   collision.add(cloneForCollision(ramp));
+
+  // Instanced forest: hundreds of trees, two draw calls (Phase 4 stress
+  // scene). Footprint exclusions keep them off buildings, ramp, and spawn.
+  visual.add(
+    createInstancedTrees(500, {
+      halfSize: GROUND_SIZE / 2 - 5,
+      exclusions: [
+        ...BUILDINGS.map((b) => ({
+          minX: b.x - b.width / 2 - 2,
+          maxX: b.x + b.width / 2 + 2,
+          minZ: b.z - b.depth / 2 - 2,
+          maxZ: b.z + b.depth / 2 + 2,
+        })),
+        { minX: 4, maxX: 12, minZ: 25, maxZ: 39 }, // ramp
+        { minX: -4, maxX: 4, minZ: -14, maxZ: 12 }, // spawn corridor
+      ],
+    }),
+  );
 
   // These lights only affect the Lambert-shaded avatar; campus surfaces use
   // the unlit cel ShaderMaterial with its own fixed sun direction.

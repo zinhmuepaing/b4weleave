@@ -20,9 +20,18 @@ const vertexShader = /* glsl */ `
   varying vec2 vUv;
 
   void main() {
-    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    vec4 localPosition = vec4(position, 1.0);
+    vec3 localNormal = normal;
+    // Three defines USE_INSTANCING when this material renders an InstancedMesh
+    // (Phase 4 prop instancing).
+    #ifdef USE_INSTANCING
+    localPosition = instanceMatrix * localPosition;
+    localNormal = mat3(instanceMatrix) * localNormal;
+    #endif
+
+    vWorldNormal = normalize(mat3(modelMatrix) * localNormal);
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * localPosition;
   }
 `;
 

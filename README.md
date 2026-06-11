@@ -53,7 +53,7 @@ laptops.
 | 2 | Loaders, BVH physics, kinematic capsule controller, third-person camera | ✅ done |
 | 1 | Real TP assets via Blender MCP + blosm/OSM (one building first) | 🔒 blocked on Blender MCP setup |
 | 3 | Cel shading + inverted-hull outlines | ✅ done |
-| 4 | Instancing, LOD, draw-call audit | pending |
+| 4 | Instancing, LOD, draw-call audit | ✅ done |
 | 5 | Multiplayer | ❌ cut by decision |
 
 Phases execute in the spec's de-risked order (0 → 2 → 1 → 3 → 4) so nobody models 40

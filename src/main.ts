@@ -93,8 +93,10 @@ async function init(): Promise<void> {
   // of the on-demand render acceptance criterion.
   const mode = campus.usingPlaceholders ? 'placeholders' : 'campus';
   setInterval(() => {
+    const { frame, calls, triangles } = renderer.info.render;
     hud.textContent =
-      `${mode} · frame ${renderer.info.render.frame} — ${loop.isRunning ? 'rendering' : 'idle'}`;
+      `${mode} · frame ${frame} — ${loop.isRunning ? 'rendering' : 'idle'} · ` +
+      `${calls} draws · ${triangles.toLocaleString()} tris`;
   }, 250);
 
   loop.invalidate();
