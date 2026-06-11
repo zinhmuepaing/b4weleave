@@ -9,6 +9,29 @@ body {
   display: block;
   width: 100vw;
   height: 100vh;
+  touch-action: none; /* touch drags drive camera/joystick, never page scroll */
+}
+
+.joystick-base {
+  position: fixed;
+  width: 100px;
+  height: 100px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.15);
+  touch-action: none;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.joystick-knob {
+  position: absolute;
+  left: 30px;
+  top: 30px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.6);
 }
 
 #hud {

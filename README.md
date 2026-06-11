@@ -50,7 +50,7 @@ laptops.
 | Phase | What | Status |
 |---|---|---|
 | 0 | Scaffold: renderer, on-demand loop, placeholder campus, debug camera | ✅ done |
-| 2 | Loaders, BVH physics, kinematic capsule controller, third-person camera | ⏳ next |
+| 2 | Loaders, BVH physics, kinematic capsule controller, third-person camera | ✅ done |
 | 1 | Real TP assets via Blender MCP + blosm/OSM (one building first) | 🔒 blocked on Blender MCP setup |
 | 3 | Cel shading + inverted-hull outlines | pending |
 | 4 | Instancing, LOD, draw-call audit | pending |

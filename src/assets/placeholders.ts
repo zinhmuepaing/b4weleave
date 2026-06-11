@@ -2,13 +2,22 @@ import * as THREE from 'three';
 
 /**
  * Placeholder campus (spec Section 0): primitive stand-ins rendered until the
- * real Blender-produced assets land in /public/assets/. Phase 2's loadCampus.ts
- * falls back to this scene when those files are absent.
+ * real Blender-produced assets land in /public/assets/. loadCampus.ts falls
+ * back to this scene when those files are absent.
+ *
+ * Mirrors the real asset contract: a `visual` group the player sees and an
+ * invisible `collision` group of drastically simple meshes that feeds the BVH
+ * (spec Phase 1 Step 2's two-collection rule).
  *
  * Lighting here is debug-only. Real campus assets ship with lighting baked into
  * their textures and render unlit (spec Phase 1 Step 3); the cel shader in
  * Phase 3 replaces these materials entirely.
  */
+
+export interface PlaceholderCampus {
+  visual: THREE.Group;
+  collision: THREE.Group;
+}
 
 interface PlaceholderBuilding {
   label: string;
@@ -28,21 +37,28 @@ const BUILDINGS: PlaceholderBuilding[] = [
   { label: 'Sports Hall (stand-in)', width: 16, height: 8, depth: 22, x: -18, z: 30, color: 0x8a6cb0 },
 ];
 
-export function createPlaceholderCampus(): THREE.Group {
-  const group = new THREE.Group();
-  group.name = 'placeholder-campus';
+const GROUND_SIZE = 200;
 
+export function createPlaceholderCampus(): PlaceholderCampus {
+  const visual = new THREE.Group();
+  visual.name = 'placeholder-visual';
+  const collision = new THREE.Group();
+  collision.name = 'placeholder-collision';
+  collision.visible = false;
+
+  const groundGeometry = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE);
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200),
+    groundGeometry,
     new THREE.MeshLambertMaterial({ color: 0x9bb286 }),
   );
   ground.name = 'placeholder-ground';
   ground.rotation.x = -Math.PI / 2;
-  group.add(ground);
+  visual.add(ground);
+  collision.add(cloneForCollision(ground));
 
-  const grid = new THREE.GridHelper(200, 40, 0x6b7d5c, 0x869972);
+  const grid = new THREE.GridHelper(GROUND_SIZE, 40, 0x6b7d5c, 0x869972);
   grid.position.y = 0.01;
-  group.add(grid);
+  visual.add(grid);
 
   for (const spec of BUILDINGS) {
     const box = new THREE.Mesh(
@@ -51,19 +67,43 @@ export function createPlaceholderCampus(): THREE.Group {
     );
     box.name = spec.label;
     box.position.set(spec.x, spec.height / 2, spec.z);
-    group.add(box);
+    visual.add(box);
+    collision.add(cloneForCollision(box));
 
     const label = createLabelSprite(spec.label);
     label.position.set(spec.x, spec.height + 3, spec.z);
-    group.add(label);
+    visual.add(label);
   }
 
-  group.add(new THREE.HemisphereLight(0xdfeaf5, 0x52614a, 1.4));
+  // Ramp up to the Student Hub: Phase 2 acceptance requires the capsule to
+  // climb a slope without snagging. A thin rotated box gives ~17 degrees.
+  const ramp = new THREE.Mesh(
+    new THREE.BoxGeometry(6, 0.5, 12),
+    new THREE.MeshLambertMaterial({ color: 0xb8b2a4 }),
+  );
+  ramp.name = 'placeholder-ramp';
+  ramp.position.set(8, 1.5, 32);
+  ramp.rotation.x = Math.PI / 10.5; // rises toward the hub (-Z), flush with ground at +Z
+
+  visual.add(ramp);
+  collision.add(cloneForCollision(ramp));
+
+  visual.add(new THREE.HemisphereLight(0xdfeaf5, 0x52614a, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.2);
   sun.position.set(40, 70, 25);
-  group.add(sun);
+  visual.add(sun);
 
-  return group;
+  return { visual, collision };
+}
+
+const collisionMaterial = new THREE.MeshBasicMaterial({ color: 0xff00ff, wireframe: true });
+
+function cloneForCollision(mesh: THREE.Mesh): THREE.Mesh {
+  const clone = new THREE.Mesh(mesh.geometry, collisionMaterial);
+  clone.name = `${mesh.name}-collision`;
+  clone.position.copy(mesh.position);
+  clone.rotation.copy(mesh.rotation);
+  return clone;
 }
 
 function createLabelSprite(text: string): THREE.Sprite {
