@@ -120,13 +120,6 @@ export function createPlaceholderCampus(): PlaceholderCampus {
     }),
   );
 
-  // These lights only affect the Lambert-shaded avatar; campus surfaces use
-  // the unlit cel ShaderMaterial with its own fixed sun direction.
-  visual.add(new THREE.HemisphereLight(0xdfeaf5, 0x52614a, 1.4));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.2);
-  sun.position.set(40, 70, 25);
-  visual.add(sun);
-
   return { visual, collision, buildings };
 }
 

@@ -17,6 +17,13 @@ const camera = createCamera();
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xbfd9e8);
 
+// These lights only affect the Lambert-shaded avatar; campus surfaces use the
+// unlit cel ShaderMaterial with its own fixed sun direction.
+scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x52614a, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+sun.position.set(40, 70, 25);
+scene.add(sun);
+
 const loop = new RenderLoop(renderer, scene, camera);
 
 async function init(): Promise<void> {
@@ -30,7 +37,7 @@ async function init(): Promise<void> {
   const world = await buildCollisionWorld(campus.collision);
   scene.add(world.collider);
 
-  const avatar = new CharacterController(world);
+  const avatar = new CharacterController(world, campus.spawn);
   scene.add(avatar.object);
 
   const rig = new ThirdPersonCamera(camera, avatar.object, world, canvas, () => loop.invalidate());

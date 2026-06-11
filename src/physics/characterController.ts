@@ -14,7 +14,6 @@ const GRAVITY = -30; // m/s^2, slightly heavy for a game-feel fall
 const WALK_SPEED = 8; // m/s
 const CAPSULE_RADIUS = 0.4;
 const CAPSULE_HEIGHT = 1.7; // total height including both hemispheres
-const SPAWN = new THREE.Vector3(0, 4, 8);
 const MAX_PHYSICS_STEP = 1 / 30; // clamp tab-switch deltas so we never tunnel
 const RESPAWN_Y = -30;
 
@@ -32,10 +31,12 @@ export class CharacterController {
   readonly object: THREE.Group;
   private readonly velocity = new THREE.Vector3();
   private readonly world: CollisionWorld;
+  private readonly spawn: THREE.Vector3;
   private grounded = false;
 
-  constructor(world: CollisionWorld) {
+  constructor(world: CollisionWorld, spawn: THREE.Vector3) {
     this.world = world;
+    this.spawn = spawn.clone();
     this.object = new THREE.Group();
     this.object.name = 'avatar';
 
@@ -70,7 +71,7 @@ export class CharacterController {
   }
 
   respawn(): void {
-    this.object.position.copy(SPAWN);
+    this.object.position.copy(this.spawn);
     this.velocity.set(0, 0, 0);
     this.grounded = false;
   }

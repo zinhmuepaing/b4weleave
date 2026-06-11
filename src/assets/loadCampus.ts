@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { createPlaceholderCampus } from './placeholders';
+import { createCelMaterial } from '../shaders/celShade.glsl';
 
 /**
  * Campus loader (spec Phase 1 deliverable, built in Phase 2).
@@ -23,6 +24,8 @@ export interface CampusAssets {
   collision: THREE.Group;
   /** Highlightable building meshes (carry a hidden outline in userData). */
   buildings: THREE.Mesh[];
+  /** Where the avatar should drop in (clear of collision geometry). */
+  spawn: THREE.Vector3;
   usingPlaceholders: boolean;
 }
 
@@ -40,17 +43,35 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
     ]);
     const collision = collisionGltf.scene;
     collision.visible = false;
+    const visual = visualGltf.scene;
+    // The app has no real-time lights (lighting is baked / cel-banded), so
+    // glTF PBR materials would render black. Swap each one for the cel
+    // material, keeping its base color and baked texture.
+    visual.traverse((object) => {
+      if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial) {
+        const { color, map } = object.material;
+        object.material = createCelMaterial({ color, map });
+      }
+    });
     console.info('[loadCampus] loaded real campus assets from /assets/');
     // Building list/highlights for real assets follow the naming convention
     // defined in docs/ASSET_SPEC.md (Phase 1); none are tagged yet.
-    return { visual: visualGltf.scene, collision, buildings: [], usingPlaceholders: false };
+    return {
+      visual,
+      collision,
+      buildings: [],
+      // Until a Spawn empty ships inside the glb (see ASSET_SPEC.md), spawn
+      // south of the test building, clear of its footprint.
+      spawn: new THREE.Vector3(0, 4, 40),
+      usingPlaceholders: false,
+    };
   } catch (error) {
     console.info(
       '[loadCampus] real assets unavailable — rendering placeholder campus.',
       `(${error instanceof Error ? error.message : String(error)})`,
     );
     const placeholder = createPlaceholderCampus();
-    return { ...placeholder, usingPlaceholders: true };
+    return { ...placeholder, spawn: new THREE.Vector3(0, 4, 8), usingPlaceholders: true };
   } finally {
     dracoLoader.dispose();
   }
