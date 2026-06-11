@@ -71,21 +71,24 @@ const maxZ = Math.max(...allXZ.map((p) => p.z)) + MARGIN;
 const width = maxX - minX;
 const height = maxZ - minZ;
 
+// Colors mirror the real-TP world palette (docs/TP_AESTHETIC.md):
+// saturated lawn, asphalt roads, granite footways, white buildings,
+// TP-red landmark fills.
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX.toFixed(1)} ${minZ.toFixed(1)} ${width.toFixed(1)} ${height.toFixed(1)}">
-<rect x="${minX.toFixed(1)}" y="${minZ.toFixed(1)}" width="${width.toFixed(1)}" height="${height.toFixed(1)}" fill="#c3d4ab"/>
-<g stroke="#b3bcc2" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<rect x="${minX.toFixed(1)}" y="${minZ.toFixed(1)}" width="${width.toFixed(1)}" height="${height.toFixed(1)}" fill="#abce8b"/>
+<g stroke="#8e9296" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round">
 ${roads.map((pts) => `<polyline points="${pts}"/>`).join('\n')}
 </g>
-<g stroke="#e8e2d2" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#dddcd8" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
 ${footways.map((pts) => `<polyline points="${pts}"/>`).join('\n')}
 </g>
-<g fill="#94c29e">
+<g fill="#86c294">
 ${pitches.map((pts) => `<polygon points="${pts}"/>`).join('\n')}
 </g>
-<g fill="#f2efe8" stroke="#454b52" stroke-width="1.6" stroke-linejoin="round">
+<g fill="#f6f4f0" stroke="#454b52" stroke-width="1.6" stroke-linejoin="round">
 ${buildingPolys.filter((b) => !b.named).map((b) => `<polygon points="${b.pts}"/>`).join('\n')}
 </g>
-<g fill="#e8a17c" stroke="#454b52" stroke-width="1.6" stroke-linejoin="round">
+<g fill="#cd5454" stroke="#454b52" stroke-width="1.6" stroke-linejoin="round">
 ${buildingPolys.filter((b) => b.named).map((b) => `<polygon points="${b.pts}"/>`).join('\n')}
 </g>
 </svg>

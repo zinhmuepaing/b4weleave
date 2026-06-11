@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CollisionWorld } from './bvh';
+import { AvatarCharacter } from '../avatar/character';
 
 /**
  * Custom kinematic capsule controller (spec Phase 2 Step 3, locked decision:
@@ -29,6 +30,7 @@ const capsulePoint = new THREE.Vector3();
 export class CharacterController {
   /** Avatar root; position is the capsule's bottom-sphere center. */
   readonly object: THREE.Group;
+  private readonly character: AvatarCharacter;
   private readonly velocity = new THREE.Vector3();
   private readonly world: CollisionWorld;
   private readonly spawn: THREE.Vector3;
@@ -40,23 +42,11 @@ export class CharacterController {
     this.object = new THREE.Group();
     this.object.name = 'avatar';
 
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(CAPSULE_RADIUS, CAPSULE_HEIGHT - 2 * CAPSULE_RADIUS, 6, 16),
-      new THREE.MeshLambertMaterial({ color: 0xe05c3a }),
-    );
-    // Geometry origin is the capsule center; lift so object.position is the
-    // bottom-sphere center (keeps ground math simple).
-    body.position.y = CAPSULE_HEIGHT / 2 - CAPSULE_RADIUS;
-    this.object.add(body);
-
-    // Nose cone so the facing direction is visible before a real avatar exists.
-    const nose = new THREE.Mesh(
-      new THREE.ConeGeometry(0.15, 0.4, 8),
-      new THREE.MeshLambertMaterial({ color: 0xfff0e0 }),
-    );
-    nose.rotation.x = Math.PI / 2;
-    nose.position.set(0, CAPSULE_HEIGHT - CAPSULE_RADIUS * 2, CAPSULE_RADIUS + 0.1);
-    this.object.add(nose);
+    // Visual: procedural Messenger-style character. The capsule remains the
+    // physics shape only; object.position stays the bottom-sphere center.
+    this.character = new AvatarCharacter();
+    this.character.group.position.y = -CAPSULE_RADIUS;
+    this.object.add(this.character.group);
 
     // Blob contact shadow — sits above the ground decals (paths at y≤0.15).
     const shadow = new THREE.Mesh(
@@ -80,9 +70,10 @@ export class CharacterController {
     return this.grounded;
   }
 
-  /** True when standing still on the ground — lets the render loop idle. */
+  /** True when standing still on the ground with the walk animation eased
+   * back to rest — lets the render loop idle. */
   get isSettled(): boolean {
-    return this.grounded && this.velocity.lengthSq() < 1e-6;
+    return this.grounded && this.velocity.lengthSq() < 1e-6 && this.character.isResting;
   }
 
   respawn(): void {
@@ -102,6 +93,10 @@ export class CharacterController {
       this.step(step, moveInput, cameraYaw);
       remaining -= step;
     }
+
+    // Walk-cycle animation driven by intended horizontal speed.
+    const speed = Math.hypot(moveInput.x, moveInput.y) * WALK_SPEED;
+    this.character.update(delta, this.grounded ? speed : 0);
 
     if (this.object.position.y < RESPAWN_Y) this.respawn();
   }

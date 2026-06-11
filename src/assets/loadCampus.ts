@@ -76,13 +76,15 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
     // Highlightable buildings follow the ASSET_SPEC naming convention:
     // every `Building_*` mesh gets the cel silhouette plus a toggleable
     // navigation outline (same decoration as the placeholder campus).
+    // `Building_*_win` are the per-building glazing meshes — not buildings.
     // Collect first — adding outline children mid-traverse would make the
     // traversal visit them, and their names also start with `Building_`.
     const buildings: THREE.Mesh[] = [];
+    const glazing = new Map<string, THREE.Mesh>();
     visual.traverse((object) => {
-      if (object instanceof THREE.Mesh && object.name.startsWith('Building_')) {
-        buildings.push(object);
-      }
+      if (!(object instanceof THREE.Mesh) || !object.name.startsWith('Building_')) return;
+      if (object.name.endsWith('_win')) glazing.set(object.name, object);
+      else buildings.push(object);
     });
     for (const building of buildings) {
       building.add(createOutlineMesh(building, { thickness: 0.08 }));
@@ -90,6 +92,22 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
       highlight.visible = false;
       building.add(highlight);
       building.userData.highlightOutline = highlight;
+
+      // Spec Phase 4 LOD: ribbon glazing renders only near the building.
+      // The LOD sits at the footprint center (geometry is in world coords,
+      // objects at the origin) and swaps the _win mesh for nothing at 320m.
+      const win = glazing.get(`${building.name}_win`);
+      if (win) {
+        win.geometry.computeBoundingBox();
+        const center = win.geometry.boundingBox!.getCenter(new THREE.Vector3());
+        const lod = new THREE.LOD();
+        lod.position.copy(center);
+        win.removeFromParent();
+        win.position.copy(center).negate();
+        lod.addLevel(win, 0);
+        lod.addLevel(new THREE.Object3D(), 320);
+        visual.add(lod);
+      }
     }
     // OSM-named buildings (label custom prop → glTF extras → userData) sort
     // ahead of the anonymous ones so the UI panel leads with real names.

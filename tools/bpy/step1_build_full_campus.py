@@ -22,14 +22,27 @@ METERS_PER_LEVEL = 3.5
 DEFAULT_LEVELS = 3
 GROUND_MARGIN = 50.0
 
-# Facade detail pass (all procedural; windows/doors/roofs are separate merged
-# meshes so each is one draw call and never enters the highlight list).
+# Facade detail pass (all procedural). Windows are PER-BUILDING `<name>_win`
+# objects so the web app can LOD them; other detail merges per category.
+# Colors follow the real campus (docs/TP_AESTHETIC.md): white bodies, dark
+# ribbon glazing, per-school accent parapet bands, blue walkway roofs.
 CANOPY_MAX_HEIGHT = 4.0  # buildings this low become walk-under roof canopies
-WINDOW_COLOR = (0.23, 0.32, 0.38, 1.0)  # dark teal glass
-DOOR_COLOR = (0.25, 0.22, 0.20, 1.0)
-ROOF_COLOR = (0.84, 0.82, 0.78, 1.0)
+WINDOW_COLOR = (0.18, 0.26, 0.34, 1.0)  # dark blue-grey ribbon glazing
+DOOR_COLOR = (0.22, 0.24, 0.27, 1.0)
+ROOF_COLOR = (0.84, 0.84, 0.82, 1.0)
 ROOF_UNIT_COLOR = (0.62, 0.65, 0.68, 1.0)
-COLUMN_COLOR = (0.80, 0.78, 0.74, 1.0)
+COLUMN_COLOR = (0.82, 0.82, 0.80, 1.0)
+WALKWAY_ROOF_COLOR = (0.20, 0.30, 0.42, 1.0)  # TP's blue covered-walkway roofs
+
+# Per-school accent colors (parapet bands), cycled per building:
+# TP red, plaza blue, design lime, engineering orange, teal.
+ACCENTS = [
+    ("AccentRed", (0.72, 0.16, 0.16, 1.0)),
+    ("AccentBlue", (0.16, 0.32, 0.55, 1.0)),
+    ("AccentLime", (0.55, 0.74, 0.20, 1.0)),
+    ("AccentOrange", (0.92, 0.45, 0.10, 1.0)),
+    ("AccentTeal", (0.15, 0.50, 0.52, 1.0)),
+]
 
 # Stable short names for OSM-named buildings (keeps the test building's name).
 SHORT_NAMES = {
@@ -38,18 +51,18 @@ SHORT_NAMES = {
     882664684: "GardenFiesta",
 }
 
-# Messenger-style pastel palette (see CLAUDE.md §UI Target / reference shots):
-# pale warm whites and soft tints so the cel bands read as clean flat planes.
+# Real-TP body palette (docs/TP_AESTHETIC.md): the campus is white/light grey;
+# variety comes from the accent bands and glazing, not the wall color.
 PALETTE = [
-    (0.85, 0.83, 0.78, 1.0),  # warm off-white
-    (0.72, 0.78, 0.80, 1.0),  # pale grey-blue
-    (0.86, 0.78, 0.62, 1.0),  # pale sand
-    (0.62, 0.80, 0.75, 1.0),  # soft teal
-    (0.74, 0.82, 0.66, 1.0),  # pale sage
-    (0.78, 0.76, 0.72, 1.0),  # light warm grey
+    (0.90, 0.89, 0.86, 1.0),  # warm white
+    (0.85, 0.86, 0.86, 1.0),  # cool white
+    (0.88, 0.87, 0.82, 1.0),  # cream white
+    (0.80, 0.82, 0.83, 1.0),  # light grey
+    (0.92, 0.91, 0.89, 1.0),  # bright white
+    (0.83, 0.82, 0.78, 1.0),  # warm light grey
 ]
-LANDMARK_COLOR = (0.88, 0.52, 0.38, 1.0)  # warm coral accent
-GRASS_COLOR = (0.55, 0.68, 0.42, 1.0)
+LANDMARK_COLOR = (0.93, 0.92, 0.90, 1.0)  # landmarks are white too; red band marks them
+GRASS_COLOR = (0.42, 0.65, 0.30, 1.0)  # saturated tropical lawn
 
 # --- load + project -----------------------------------------------------------
 with open(JSON_PATH, encoding="utf-8") as f:
@@ -247,7 +260,8 @@ for osm_id, tags, ring in footprints:
 
 
 def wall_windows(ring, height, pieces):
-    """Dark glass quads per floor/column on every wall long enough to carry them."""
+    """Ribbon glazing (docs/TP_AESTHETIC.md): one long dark glass strip per
+    floor per wall, like the Plaza horseshoe — 1 quad per floor per wall."""
     floors = max(int(round(height / METERS_PER_LEVEL)), 1)
     floor_h = height / floors
     n = len(ring)
@@ -255,30 +269,39 @@ def wall_windows(ring, height, pieces):
         ax, ay = ring[i]
         bx, by = ring[(i + 1) % n]
         length = math.hypot(bx - ax, by - ay)
-        if length < 4.0:
+        if length < 4.5:
             continue
         dx, dy = (bx - ax) / length, (by - ay) / length
         nx, ny = dy, -dx  # outward for CCW
-        cols = int(length / 3.4)
-        if cols == 0:
-            continue
-        pitch = length / cols
-        win_w = min(1.8, pitch * 0.55)
-        win_h = floor_h * 0.42
-        for ci in range(cols):
-            along_wall = (ci + 0.5) * pitch
-            wx = ax + dx * along_wall + nx * 0.06
-            wy = ay + dy * along_wall + ny * 0.06
-            hx, hy = dx * win_w / 2, dy * win_w / 2
-            for floor in range(floors):
-                zc = (floor + 0.62) * floor_h
-                verts = [
-                    (wx - hx, wy - hy, zc - win_h / 2),
-                    (wx + hx, wy + hy, zc - win_h / 2),
-                    (wx + hx, wy + hy, zc + win_h / 2),
-                    (wx - hx, wy - hy, zc + win_h / 2),
-                ]
-                pieces.append((verts, [[0, 1, 2, 3]]))
+        margin = min(1.4, length * 0.12)
+        sx = ax + dx * margin + nx * 0.06
+        sy = ay + dy * margin + ny * 0.06
+        ex = bx - dx * margin + nx * 0.06
+        ey = by - dy * margin + ny * 0.06
+        for floor in range(floors):
+            z0 = floor * floor_h + floor_h * 0.34
+            z1 = floor * floor_h + floor_h * 0.80
+            pieces.append((
+                [(sx, sy, z0), (ex, ey, z0), (ex, ey, z1), (sx, sy, z1)],
+                [[0, 1, 2, 3]],
+            ))
+
+
+def accent_band(ring, height):
+    """Parapet trim band, slightly proud of the wall, like the Plaza's blue
+    roofline — side quads only from height-1.0 to height+0.04."""
+    n = len(ring)
+    centroid_x = sum(x for x, _ in ring) / n
+    centroid_y = sum(y for _, y in ring) / n
+    out = []
+    for x, y in ring:
+        dx, dy = x - centroid_x, y - centroid_y
+        d = math.hypot(dx, dy) or 1.0
+        out.append((x + dx / d * 0.06, y + dy / d * 0.06))
+    z0, z1 = height - 1.0, height + 0.04
+    verts = [(x, y, z0) for x, y in out] + [(x, y, z1) for x, y in out]
+    faces = [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+    return verts, faces
 
 
 def door_for(ring, pieces):
@@ -313,11 +336,12 @@ def door_for(ring, pieces):
     ))
 
 
-window_pieces = []
+window_count = 0
 door_pieces = []
 roof_pieces = []
 roof_unit_pieces = []
 column_pieces = []
+accent_pieces = [[] for _ in ACCENTS]
 canopy_count = 0
 
 for index, (name, label, ring_xy, height, is_landmark, area) in enumerate(projected):
@@ -347,7 +371,21 @@ for index, (name, label, ring_xy, height, is_landmark, area) in enumerate(projec
             travelled = position - seg
     else:
         building = make_prism(name, ring_xy, height)
-        wall_windows(ring_xy, height, window_pieces)
+        # Per-building glazing object so the web app can LOD it by distance.
+        building_window_pieces = []
+        wall_windows(ring_xy, height, building_window_pieces)
+        if building_window_pieces:
+            window_count += len(building_window_pieces)
+            visual.objects.link(
+                merged_object(
+                    f"{name}_win",
+                    building_window_pieces,
+                    flat_material("WindowGlass", WINDOW_COLOR),
+                )
+            )
+        # TP-style accent parapet band; landmarks always get the red band.
+        accent_index = 0 if is_landmark else (index % len(ACCENTS))
+        accent_pieces[accent_index].append(accent_band(ring_xy, height))
         door_for(ring_xy, door_pieces)
         if area > 600:
             ring_xs = [x for x, _ in ring_xy]
@@ -370,13 +408,16 @@ for index, (name, label, ring_xy, height, is_landmark, area) in enumerate(projec
 
     if label:
         building["label"] = label  # custom prop → glTF extras → three.js userData
-    color = LANDMARK_COLOR if is_landmark else PALETTE[index % len(PALETTE)]
-    material_name = "BuildingLandmark" if is_landmark else f"Building{index % len(PALETTE)}"
-    building.data.materials.append(flat_material(material_name, color))
+    if is_canopy:
+        # Covered-walkway roofs are TP blue (docs/TP_AESTHETIC.md).
+        building.data.materials.append(flat_material("WalkwayRoof", WALKWAY_ROOF_COLOR))
+    else:
+        color = LANDMARK_COLOR if is_landmark else PALETTE[index % len(PALETTE)]
+        material_name = "BuildingLandmark" if is_landmark else f"Building{index % len(PALETTE)}"
+        building.data.materials.append(flat_material(material_name, color))
     visual.objects.link(building)
 
 for detail_name, pieces, mat_name, rgba in (
-    ("Windows", window_pieces, "WindowGlass", WINDOW_COLOR),
     ("Doors", door_pieces, "DoorDark", DOOR_COLOR),
     ("Roofs", roof_pieces, "RoofPale", ROOF_COLOR),
     ("RoofUnits", roof_unit_pieces, "RoofUnitGrey", ROOF_UNIT_COLOR),
@@ -384,6 +425,12 @@ for detail_name, pieces, mat_name, rgba in (
 ):
     if pieces:
         visual.objects.link(merged_object(detail_name, pieces, flat_material(mat_name, rgba)))
+
+for (mat_name, rgba), pieces in zip(ACCENTS, accent_pieces):
+    if pieces:
+        visual.objects.link(
+            merged_object(f"Bands_{mat_name}", pieces, flat_material(mat_name, rgba))
+        )
 
 # Ground sized to the campus extent.
 xs = [x for _, _, ring, _, _, _ in projected for x, _ in ring]
@@ -431,8 +478,9 @@ print(f"origin lat/lon: {lat0:.6f}, {lon0:.6f}")
 print(f"visual tri estimate (per collection): ~{tri_estimate * 2}")
 print(f"spawn: ({spawn[0]:.1f}, {spawn[1]:.1f})")
 print(
-    f"details: {len(window_pieces)} windows, {len(door_pieces)} doors, "
-    f"{len(roof_unit_pieces)} roof units, {len(column_pieces)} columns, "
-    f"{canopy_count} canopies (walk-under, no collision)"
+    f"details: {window_count} ribbon strips (per-building _win objects), "
+    f"{len(door_pieces)} doors, {len(roof_unit_pieces)} roof units, "
+    f"{len(column_pieces)} columns, {canopy_count} canopies (walk-under, no collision), "
+    f"accent bands across {len(ACCENTS)} colors"
 )
 print(f"collections: Visual={len(visual.objects)} Collision={len(collision.objects)}")

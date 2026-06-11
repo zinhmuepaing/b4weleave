@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createCelMaterial } from '../shaders/celShade.glsl';
 
 /**
@@ -38,30 +39,68 @@ function makeRandom(seed: number): () => number {
   };
 }
 
-/** Trees at explicit positions (e.g. the asset pipeline's campus_trees.json). */
+/** Stylized palm crown: radiating squashed cones merged into one geometry. */
+function buildPalmCrownGeometry(): THREE.BufferGeometry {
+  const fronds: THREE.BufferGeometry[] = [];
+  const FROND_COUNT = 6;
+  for (let i = 0; i < FROND_COUNT; i++) {
+    const frond = new THREE.ConeGeometry(0.35, 2.4, 4);
+    frond.scale(1, 1, 0.28); // flatten into a blade
+    frond.rotateX(Math.PI / 2 + 0.55); // lay outward, drooping
+    frond.translate(0, 0, 1.0);
+    frond.rotateY((i / FROND_COUNT) * Math.PI * 2);
+    frond.translate(0, 5.3, 0);
+    fronds.push(frond);
+  }
+  return mergeGeometries(fronds);
+}
+
+/**
+ * Trees at explicit positions (e.g. the asset pipeline's campus_trees.json).
+ * ~40% render as palms (real TP is full of them — docs/TP_AESTHETIC.md);
+ * the rest as broadleaf cones. Five draw calls total.
+ */
 export function createTreesFromInstances(instances: TreeInstance[]): THREE.Group {
   const group = new THREE.Group();
   group.name = `instanced-trees(${instances.length})`;
+
+  const palms: TreeInstance[] = [];
+  const broadleaf: TreeInstance[] = [];
+  instances.forEach((tree, index) => (index % 5 < 2 ? palms : broadleaf).push(tree));
 
   const trunkGeometry = new THREE.CylinderGeometry(0.15, 0.22, 1.6, 5);
   trunkGeometry.translate(0, 0.8, 0);
   const canopyGeometry = new THREE.ConeGeometry(1.1, 2.6, 7);
   canopyGeometry.translate(0, 2.6, 0);
-
   const trunks = new THREE.InstancedMesh(
     trunkGeometry,
     createCelMaterial({ color: 0x7a5b3a }),
-    instances.length,
+    broadleaf.length,
   );
   const canopies = new THREE.InstancedMesh(
     canopyGeometry,
     createCelMaterial({ color: 0x4f9655 }),
-    instances.length,
+    broadleaf.length,
   );
   trunks.name = 'tree-trunks';
   canopies.name = 'tree-canopies';
 
-  // Soft contact-shadow disc under each tree (flat translucent black;
+  const palmTrunkGeometry = new THREE.CylinderGeometry(0.09, 0.16, 5.4, 5);
+  palmTrunkGeometry.translate(0, 2.7, 0);
+  const palmTrunks = new THREE.InstancedMesh(
+    palmTrunkGeometry,
+    createCelMaterial({ color: 0x8a7355 }),
+    palms.length,
+  );
+  const palmCrowns = new THREE.InstancedMesh(
+    buildPalmCrownGeometry(),
+    createCelMaterial({ color: 0x3e8a4d }),
+    palms.length,
+  );
+  palmTrunks.name = 'palm-trunks';
+  palmCrowns.name = 'palm-crowns';
+
+  // Soft contact-shadow disc under every tree (flat translucent black;
   // depthWrite stops overlapping discs from double-darkening).
   const shadowGeometry = new THREE.CircleGeometry(1.25, 12);
   shadowGeometry.rotateX(-Math.PI / 2);
@@ -70,20 +109,27 @@ export function createTreesFromInstances(instances: TreeInstance[]): THREE.Group
   shadows.name = 'tree-shadows';
 
   const random = makeRandom(7919);
-  instances.forEach((tree, index) => {
+  const place = (
+    tree: TreeInstance,
+    index: number,
+    shadowIndex: number,
+    ...meshes: THREE.InstancedMesh[]
+  ): void => {
     tempPosition.set(tree.x, 0, tree.z);
     tempQuaternion.setFromAxisAngle(upAxis, random() * Math.PI * 2);
     tempScale.setScalar(tree.s);
     tempMatrix.compose(tempPosition, tempQuaternion, tempScale);
-    trunks.setMatrixAt(index, tempMatrix);
-    canopies.setMatrixAt(index, tempMatrix);
-    shadows.setMatrixAt(index, tempMatrix);
-  });
-  trunks.instanceMatrix.needsUpdate = true;
-  canopies.instanceMatrix.needsUpdate = true;
-  shadows.instanceMatrix.needsUpdate = true;
+    for (const mesh of meshes) mesh.setMatrixAt(index, tempMatrix);
+    shadows.setMatrixAt(shadowIndex, tempMatrix);
+  };
+  let shadowIndex = 0;
+  broadleaf.forEach((tree, index) => place(tree, index, shadowIndex++, trunks, canopies));
+  palms.forEach((tree, index) => place(tree, index, shadowIndex++, palmTrunks, palmCrowns));
 
-  group.add(trunks, canopies, shadows);
+  for (const mesh of [trunks, canopies, palmTrunks, palmCrowns, shadows]) {
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  group.add(trunks, canopies, palmTrunks, palmCrowns, shadows);
   return group;
 }
 

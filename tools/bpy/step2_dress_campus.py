@@ -36,12 +36,12 @@ METERS_PER_LEVEL_SHADOW = 0.45  # shadow length per meter of building height
 # z-offsets large enough to dodge z-fighting across a ~1km scene.
 PITCH_Z = 0.10
 HIGHWAY_STYLES = {
-    # type: (width m, z, material name, rgba) — Messenger streets are light,
-    # cool grey; footpaths warm paving.
-    "footway": (2.5, 0.15, "Paving", (0.85, 0.82, 0.74, 1.0)),
-    "steps": (2.0, 0.15, "PavingSteps", (0.75, 0.72, 0.64, 1.0)),
-    "service": (5.0, 0.12, "Asphalt", (0.68, 0.71, 0.74, 1.0)),
-    "unclassified": (6.0, 0.12, "Asphalt", (0.68, 0.71, 0.74, 1.0)),
+    # type: (width m, z, material name, rgba) — real TP (docs/TP_AESTHETIC.md):
+    # light granite footpaths, mid-grey asphalt roads.
+    "footway": (2.5, 0.15, "Paving", (0.72, 0.72, 0.70, 1.0)),
+    "steps": (2.0, 0.15, "PavingSteps", (0.62, 0.62, 0.60, 1.0)),
+    "service": (5.0, 0.12, "Asphalt", (0.40, 0.41, 0.43, 1.0)),
+    "unclassified": (6.0, 0.12, "Asphalt", (0.40, 0.41, 0.43, 1.0)),
 }
 TREE_TARGET = 550
 TREE_CLEARANCE_PATH = 4.0  # meters from any path centerline
@@ -295,7 +295,7 @@ for _ in range(34):
 if patch_pieces:
     visual.objects.link(
         merged_object(
-            "GrassPatches", patch_pieces, flat_material("GrassDark", (0.49, 0.62, 0.37, 1.0))
+            "GrassPatches", patch_pieces, flat_material("GrassDark", (0.36, 0.57, 0.25, 1.0))
         )
     )
 

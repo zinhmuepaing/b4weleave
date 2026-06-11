@@ -91,9 +91,13 @@ Pipeline scripts (in `tools/bpy/`):
 
 1. `step0_clear_scene.py` — delete default Cube, report addons.
 2. `step1_build_test_building.py` — single-building proof (historical).
-3. `step1_build_full_campus.py` — all 69 footprints → prisms, palette
-   materials, ground, `Spawn` empty, `label` props. Idempotent (collections
-   are cleared and rebuilt each run).
+3. `step1_build_full_campus.py` — all 69 footprints → prisms with the
+   real-TP aesthetic (docs/TP_AESTHETIC.md): white/light-grey bodies, ribbon
+   glazing as **per-building `<name>_win` objects** (the app LODs them out at
+   320m), per-school accent parapet bands (5 merged `Bands_*` meshes),
+   path-facing doors, pale roofs + utility boxes, blue walk-under canopies on
+   columns for buildings ≤ 4m, ground, `Spawn` empty, `label` props.
+   Idempotent (collections are cleared and rebuilt each run).
 4. `step2_dress_campus.py` — campus dressing from `tp_landcover.json`
    (fetched by `tools/fetch-osm-landcover.mjs`): path/road ribbons and sports
    pitches as flat decals merged per category, a `Shadows` mesh (exact swept
