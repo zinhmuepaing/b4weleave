@@ -103,6 +103,14 @@ export class CharacterController {
   }
 
   private step(delta: number, moveInput: { x: number; y: number }, cameraYaw: number): void {
+    // Static rest (terrain slopes): a kinematic capsule under gravity gets
+    // pushed out along the slope normal each frame, whose horizontal
+    // component creeps the idle avatar downhill forever. When standing still
+    // on the ground, skip gravity and resolution entirely — no force, no
+    // drift, no BVH work. Any input or loss of ground re-enters physics.
+    const walking = moveInput.x !== 0 || moveInput.y !== 0;
+    if (this.grounded && !walking && this.velocity.lengthSq() < 1e-8) return;
+
     this.velocity.y += GRAVITY * delta;
 
     // Camera-relative walk vector on the ground plane.
@@ -114,7 +122,7 @@ export class CharacterController {
     position.addScaledVector(tempVector, delta);
     position.y += this.velocity.y * delta;
 
-    if (tempVector.lengthSq() > 1e-4) {
+    if (walking) {
       // Face the walk direction.
       this.object.rotation.y = Math.atan2(tempVector.x, tempVector.z);
     }

@@ -17,11 +17,12 @@ export interface ScatterArea {
   exclusions: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }>;
 }
 
-/** One tree placement; `s` is a uniform scale factor. */
+/** One tree placement; `s` is a uniform scale factor, `y` the terrain height. */
 export interface TreeInstance {
   x: number;
   z: number;
   s: number;
+  y?: number;
 }
 
 const tempMatrix = new THREE.Matrix4();
@@ -115,7 +116,7 @@ export function createTreesFromInstances(instances: TreeInstance[]): THREE.Group
     shadowIndex: number,
     ...meshes: THREE.InstancedMesh[]
   ): void => {
-    tempPosition.set(tree.x, 0, tree.z);
+    tempPosition.set(tree.x, tree.y ?? 0, tree.z);
     tempQuaternion.setFromAxisAngle(upAxis, random() * Math.PI * 2);
     tempScale.setScalar(tree.s);
     tempMatrix.compose(tempPosition, tempQuaternion, tempScale);
@@ -143,10 +144,14 @@ export function groundShadowMaterial(): THREE.MeshBasicMaterial {
 }
 
 export interface PropInstances {
-  lamps: Array<{ x: number; z: number }>;
+  lamps: Array<{ x: number; z: number; y?: number }>;
   /** ry: yaw so the bench back faces away from its path. */
-  benches: Array<{ x: number; z: number; ry: number }>;
-  cones: Array<{ x: number; z: number }>;
+  benches: Array<{ x: number; z: number; ry: number; y?: number }>;
+  cones: Array<{ x: number; z: number; y?: number }>;
+  /** Street detail (tools/build-street-props.mjs) — optional, Messenger pass. */
+  dashes?: Array<{ x: number; z: number; ry: number; y?: number }>;
+  signs?: Array<{ x: number; z: number; ry: number; y?: number }>;
+  bollards?: Array<{ x: number; z: number; y?: number }>;
 }
 
 /**
@@ -175,7 +180,7 @@ export function createPropsFromInstances(props: PropInstances): THREE.Group {
   poles.name = 'lamp-poles';
   heads.name = 'lamp-heads';
   props.lamps.forEach((lamp, index) => {
-    tempMatrix.makeTranslation(lamp.x, 0, lamp.z);
+    tempMatrix.makeTranslation(lamp.x, lamp.y ?? 0, lamp.z);
     poles.setMatrixAt(index, tempMatrix);
     heads.setMatrixAt(index, tempMatrix);
   });
@@ -197,7 +202,7 @@ export function createPropsFromInstances(props: PropInstances): THREE.Group {
   seats.name = 'bench-seats';
   backs.name = 'bench-backs';
   props.benches.forEach((bench, index) => {
-    tempPosition.set(bench.x, 0, bench.z);
+    tempPosition.set(bench.x, bench.y ?? 0, bench.z);
     tempQuaternion.setFromAxisAngle(upAxis, bench.ry);
     tempScale.setScalar(1);
     tempMatrix.compose(tempPosition, tempQuaternion, tempScale);
@@ -214,11 +219,74 @@ export function createPropsFromInstances(props: PropInstances): THREE.Group {
   );
   cones.name = 'traffic-cones';
   props.cones.forEach((cone, index) => {
-    tempMatrix.makeTranslation(cone.x, 0, cone.z);
+    tempMatrix.makeTranslation(cone.x, cone.y ?? 0, cone.z);
     cones.setMatrixAt(index, tempMatrix);
   });
 
-  for (const mesh of [poles, heads, seats, backs, cones]) {
+  const placeRotated = (
+    mesh: THREE.InstancedMesh,
+    items: Array<{ x: number; z: number; ry?: number; y?: number }>,
+  ): void => {
+    items.forEach((item, index) => {
+      tempPosition.set(item.x, item.y ?? 0, item.z);
+      tempQuaternion.setFromAxisAngle(upAxis, item.ry ?? 0);
+      tempScale.setScalar(1);
+      tempMatrix.compose(tempPosition, tempQuaternion, tempScale);
+      mesh.setMatrixAt(index, tempMatrix);
+    });
+  };
+
+  // Street-detail instancing (Messenger pass): white road center dashes,
+  // verge signposts with orange panels, bollard pairs at path crossings.
+  const extras: THREE.InstancedMesh[] = [];
+  if (props.dashes?.length) {
+    const dashGeometry = new THREE.BoxGeometry(0.25, 0.02, 2.2);
+    const dashes = new THREE.InstancedMesh(
+      dashGeometry,
+      createCelMaterial({ color: 0xe9e9e1 }),
+      props.dashes.length,
+    );
+    dashes.name = 'road-dashes';
+    placeRotated(dashes, props.dashes);
+    extras.push(dashes);
+  }
+  if (props.signs?.length) {
+    const poleGeo = new THREE.CylinderGeometry(0.05, 0.06, 2.6, 6);
+    poleGeo.translate(0, 1.3, 0);
+    const panelGeo = new THREE.BoxGeometry(0.78, 0.55, 0.06);
+    panelGeo.translate(0, 2.35, 0);
+    const signPoles = new THREE.InstancedMesh(
+      poleGeo,
+      createCelMaterial({ color: 0x59606b }),
+      props.signs.length,
+    );
+    const signPanels = new THREE.InstancedMesh(
+      panelGeo,
+      createCelMaterial({ color: 0xe8a020 }),
+      props.signs.length,
+    );
+    signPoles.name = 'sign-poles';
+    signPanels.name = 'sign-panels';
+    placeRotated(signPoles, props.signs);
+    placeRotated(signPanels, props.signs);
+    extras.push(signPoles, signPanels);
+  }
+  if (props.bollards?.length) {
+    const post = new THREE.CylinderGeometry(0.07, 0.08, 0.8, 7);
+    post.translate(0, 0.4, 0);
+    const cap = new THREE.SphereGeometry(0.075, 7, 5);
+    cap.translate(0, 0.8, 0);
+    const bollards = new THREE.InstancedMesh(
+      mergeGeometries([post, cap]),
+      createCelMaterial({ color: 0x4a4f57 }),
+      props.bollards.length,
+    );
+    bollards.name = 'bollards';
+    placeRotated(bollards, props.bollards);
+    extras.push(bollards);
+  }
+
+  for (const mesh of [poles, heads, seats, backs, cones, ...extras]) {
     mesh.instanceMatrix.needsUpdate = true;
     group.add(mesh);
   }
