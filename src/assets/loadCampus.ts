@@ -24,6 +24,23 @@ import {
 const VISUAL_URL = '/assets/campus_visual.glb';
 const COLLISION_URL = '/assets/campus_collision.glb';
 
+/**
+ * Messenger-palette regrade, applied at load so the Blender pipeline needs no
+ * rerun. Hex values are sRGB picks from the `Messenger Gameplay_UI/` reference
+ * frames: sage lawns instead of saturated lime, grey-green asphalt, warm
+ * granite footways. Building bodies/accents keep their pipeline colors (the
+ * real-TP whites already match the reference's cream walls).
+ */
+const COLOR_OVERRIDES: Record<string, number> = {
+  Ground: 0x97b06e, // sage lawn
+  GrassPatches: 0x87a25f, // deeper hand-painted patches
+  Pitches: 0x8db380, // sports turf, desaturated
+  Paths_footway: 0xc7c9bd, // warm granite
+  Paths_steps: 0xb4b7ab,
+  Paths_service: 0x9aa49d, // grey-green asphalt like the reference street
+  Paths_unclassified: 0x9aa49d,
+};
+
 export interface CampusAssets {
   /** What the player sees. */
   visual: THREE.Group;
@@ -58,7 +75,8 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
       if (!(object instanceof THREE.Mesh)) return;
       if (object.name === 'Shadows') {
         // Building cast shadows: flat translucent black. depthWrite makes
-        // overlapping shadow triangles darken only once.
+        // overlapping shadow triangles darken only once. Excluded from the
+        // ink pass — painted shadows have no contour lines in the reference.
         object.material = new THREE.MeshBasicMaterial({
           color: 0x1c2a22,
           transparent: true,
@@ -66,8 +84,11 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
           depthWrite: true,
           side: THREE.DoubleSide,
         });
+        object.userData.noInk = true;
       } else if (object.material instanceof THREE.MeshStandardMaterial) {
-        const { color, map } = object.material;
+        const { map } = object.material;
+        const override = COLOR_OVERRIDES[object.name];
+        const color = override !== undefined ? new THREE.Color(override) : object.material.color;
         object.material = createCelMaterial({ color, map });
       }
     });
@@ -87,9 +108,12 @@ export async function loadCampus(renderer: THREE.WebGLRenderer): Promise<CampusA
       else buildings.push(object);
     });
     for (const building of buildings) {
-      building.add(createOutlineMesh(building, { thickness: 0.08 }));
+      // Contour lines come from the screen-space ink pass (src/core/postfx.ts)
+      // — no per-building hull. Only the navigation highlight keeps a hull,
+      // flagged noInk so the ink pass doesn't re-outline the outline.
       const highlight = createOutlineMesh(building, { thickness: 0.3, color: 0xffb14d });
       highlight.visible = false;
+      highlight.userData.noInk = true;
       building.add(highlight);
       building.userData.highlightOutline = highlight;
 

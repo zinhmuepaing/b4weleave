@@ -71,18 +71,18 @@ const maxZ = Math.max(...allXZ.map((p) => p.z)) + MARGIN;
 const width = maxX - minX;
 const height = maxZ - minZ;
 
-// Colors mirror the real-TP world palette (docs/TP_AESTHETIC.md):
-// saturated lawn, asphalt roads, granite footways, white buildings,
-// TP-red landmark fills.
+// Colors mirror the Messenger-regraded world palette (src/assets/loadCampus.ts
+// COLOR_OVERRIDES): sage lawn, grey-green asphalt, granite footways, white
+// buildings, TP-red landmark fills.
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX.toFixed(1)} ${minZ.toFixed(1)} ${width.toFixed(1)} ${height.toFixed(1)}">
-<rect x="${minX.toFixed(1)}" y="${minZ.toFixed(1)}" width="${width.toFixed(1)}" height="${height.toFixed(1)}" fill="#abce8b"/>
-<g stroke="#8e9296" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<rect x="${minX.toFixed(1)}" y="${minZ.toFixed(1)}" width="${width.toFixed(1)}" height="${height.toFixed(1)}" fill="#b2c08c"/>
+<g stroke="#9aa49d" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round">
 ${roads.map((pts) => `<polyline points="${pts}"/>`).join('\n')}
 </g>
-<g stroke="#dddcd8" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#cfd1c5" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
 ${footways.map((pts) => `<polyline points="${pts}"/>`).join('\n')}
 </g>
-<g fill="#86c294">
+<g fill="#9cb98f">
 ${pitches.map((pts) => `<polygon points="${pts}"/>`).join('\n')}
 </g>
 <g fill="#f6f4f0" stroke="#454b52" stroke-width="1.6" stroke-linejoin="round">

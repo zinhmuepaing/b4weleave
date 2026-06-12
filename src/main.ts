@@ -4,8 +4,9 @@ import { createRenderer } from './core/renderer';
 import { createCamera } from './core/camera';
 import { RenderLoop } from './core/loop';
 import { ThirdPersonCamera } from './core/thirdPersonCamera';
+import { InkPostFX } from './core/postfx';
 import { loadCampus } from './assets/loadCampus';
-import { createClouds } from './assets/clouds';
+import { createSky } from './assets/sky';
 import { buildCollisionWorld } from './physics/bvh';
 import { CharacterController } from './physics/characterController';
 import { MovementInput } from './controls/input';
@@ -18,9 +19,11 @@ const renderer = createRenderer(canvas);
 const camera = createCamera();
 
 const scene = new THREE.Scene();
-// Messenger reference sky: flat light teal with blob clouds (CLAUDE.md §UI Target).
-scene.background = new THREE.Color(0x90d5d3);
-scene.add(createClouds());
+// Messenger reference sky: painted teal dome with hand-brushed wisps
+// (src/assets/sky.ts). The flat background color only shows if the dome is
+// ever clipped; matched to its horizon tone.
+scene.background = new THREE.Color(0xa8d8c6);
+scene.add(createSky());
 
 // These lights only affect the Lambert-shaded avatar; campus surfaces use the
 // unlit cel ShaderMaterial with its own fixed sun direction.
@@ -30,6 +33,10 @@ sun.position.set(40, 70, 25);
 scene.add(sun);
 
 const loop = new RenderLoop(renderer, scene, camera);
+// Messenger ink look: every frame goes through the hand-drawn-outline +
+// paper-grade composite instead of a direct render.
+const postfx = new InkPostFX(renderer, scene, camera);
+loop.renderFrame = () => postfx.render();
 
 async function init(): Promise<void> {
   hud.textContent = 'loading campus…';
@@ -115,6 +122,7 @@ async function init(): Promise<void> {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    postfx.setSize(window.innerWidth, window.innerHeight);
     loop.invalidate();
   });
 

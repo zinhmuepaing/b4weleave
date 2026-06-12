@@ -59,6 +59,7 @@ export class CharacterController {
       }),
     );
     shadow.name = 'avatar-shadow';
+    shadow.userData.noInk = true; // painted shadows carry no ink contour
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.22;
     this.object.add(shadow);

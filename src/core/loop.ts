@@ -17,6 +17,13 @@ type TickCallback = (deltaSeconds: number) => void;
  * requestAnimationFrame is scheduled at all, so an idle page costs ~zero CPU.
  */
 export class RenderLoop {
+  /**
+   * Optional render delegate. When set (e.g. the ink post-processing pipeline),
+   * it is invoked instead of the plain `renderer.render` call; the on-demand
+   * scheduling above it is unchanged.
+   */
+  renderFrame: (() => void) | null = null;
+
   private needsRender = false;
   private animationSources = new Set<string>();
   private tickCallbacks = new Set<TickCallback>();
@@ -80,7 +87,8 @@ export class RenderLoop {
     }
 
     if (this.needsRender) {
-      this.renderer.render(this.scene, this.camera);
+      if (this.renderFrame) this.renderFrame();
+      else this.renderer.render(this.scene, this.camera);
       this.needsRender = false;
     }
 

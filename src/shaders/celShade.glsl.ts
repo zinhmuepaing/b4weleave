@@ -17,6 +17,7 @@ export const SUN_DIRECTION = new THREE.Vector3(0.5, 0.8, 0.35).normalize();
 
 const vertexShader = /* glsl */ `
   varying vec3 vWorldNormal;
+  varying vec3 vWorldPosition;
   varying vec2 vUv;
 
   void main() {
@@ -30,6 +31,7 @@ const vertexShader = /* glsl */ `
     #endif
 
     vWorldNormal = normalize(mat3(modelMatrix) * localNormal);
+    vWorldPosition = (modelMatrix * localPosition).xyz;
     vUv = uv;
     gl_Position = projectionMatrix * modelViewMatrix * localPosition;
   }
@@ -43,7 +45,23 @@ const fragmentShader = /* glsl */ `
   #endif
 
   varying vec3 vWorldNormal;
+  varying vec3 vWorldPosition;
   varying vec2 vUv;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
 
   void main() {
     vec3 base = uColor;
@@ -60,7 +78,24 @@ const fragmentShader = /* glsl */ `
       + 0.22 * smoothstep(0.45, 0.47, d)
       + 0.20 * smoothstep(0.72, 0.74, d);
 
-    gl_FragColor = vec4(base * band, 1.0);
+    // Painterly variation (Messenger look): surfaces are hand-filled washes,
+    // never mathematically flat. Two octaves of world-space value noise nudge
+    // the tone a few percent; walls mix height in so strokes drift vertically.
+    // Procedural noise has no mipmaps, so it aliases into gritty speckle at
+    // distance — fade each octave out before its features reach pixel size.
+    vec2 p = vWorldPosition.xz + vWorldPosition.y * vec2(0.7, 0.4);
+    float viewDist = distance(vWorldPosition, cameraPosition);
+    float coarseFade = 1.0 - smoothstep(150.0, 500.0, viewDist);
+    float fineFade = 1.0 - smoothstep(40.0, 140.0, viewDist);
+    float wash = (vnoise(p * 0.16) - 0.5) * 0.6 * coarseFade
+      + (vnoise(p * 0.9) - 0.5) * 0.4 * fineFade;
+    band *= 1.0 + 0.08 * wash;
+
+    // Shaded planes lean slightly cool, lit planes slightly warm — the
+    // reference's watercolor-ish split.
+    vec3 tint = mix(vec3(0.93, 0.99, 1.05), vec3(1.01, 1.0, 0.97), smoothstep(0.45, 0.74, d));
+
+    gl_FragColor = vec4(base * band * tint, 1.0);
     #include <colorspace_fragment>
   }
 `;
